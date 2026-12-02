@@ -1,6 +1,6 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 09: Integrates EpicycleSystem with retrograde torque coupling into update and render.
+ * Phase 10: Integrates SolenoidSystem with epicycle alignment and balance recoil.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
@@ -11,6 +11,7 @@ import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
 import { BalanceSystem } from './systems/balanceSystem.js';
 import { EpicycleSystem } from './systems/epicycleSystem.js';
+import { SolenoidSystem } from './systems/solenoidSystem.js';
 
 let initialized = false;
 let appContext = null;
@@ -43,11 +44,28 @@ export function initApp() {
   const entityRenderer = new EntityRenderer(CONFIG);
   const balanceSystem = new BalanceSystem(CONFIG);
   const epicycleSystem = new EpicycleSystem(CONFIG);
+  const solenoidSystem = new SolenoidSystem(CONFIG);
 
   const runtime = {
     simulationTimeSec: 0,
     ambientTimeSec: 0,
     activeScene: null
+  };
+
+  /**
+   * Triggers a solenoid coil while PLAYING and applies mechanical recoil to the beam.
+   * @param {string | number} target
+   * @returns {object}
+   */
+  const triggerSolenoid = (target) => {
+    if (!stateManager.isPlaying()) {
+      return { fired: false, reason: 'not_playing' };
+    }
+    const result = solenoidSystem.trigger(target);
+    if (result.fired && result.recoilTorque) {
+      balanceSystem.applyTorqueImpulse(result.recoilTorque);
+    }
+    return result;
   };
 
   /**
@@ -64,11 +82,13 @@ export function initApp() {
     runtime.simulationTimeSec += dt;
 
     const epiResult = epicycleSystem.update(dt);
+    solenoidSystem.update(dt, epicycleSystem.getTipStates(), epicycleSystem.hubX, epicycleSystem.hubY);
+
     if (epiResult.torqueImpulse !== 0) {
       balanceSystem.applyTorqueImpulse(epiResult.torqueImpulse);
     }
     balanceSystem.update(dt, { externalTorque: epiResult.continuousTorque });
-    // Subsequent phases (10–13) will update solenoids, pin-locks, input, and rhythm here.
+    // Subsequent phases (11–13) will connect pin-locks, input, and rhythm here.
   };
 
   /**
@@ -85,6 +105,7 @@ export function initApp() {
       : {
           ...baseScene,
           ...epicycleSystem.getRenderState(),
+          ...solenoidSystem.getRenderState(),
           ...balanceSystem.getRenderState()
         };
 
@@ -100,6 +121,8 @@ export function initApp() {
         runtime.simulationTimeSec = 0;
         balanceSystem.reset();
         epicycleSystem.reset();
+        solenoidSystem.reset(undefined, epicycleSystem.hubX, epicycleSystem.hubY);
+        solenoidSystem.update(0, epicycleSystem.getTipStates(), epicycleSystem.hubX, epicycleSystem.hubY);
       }
       gameLoop.resetTime();
     }
@@ -121,6 +144,8 @@ export function initApp() {
     entityRenderer,
     balanceSystem,
     epicycleSystem,
+    solenoidSystem,
+    triggerSolenoid,
     runtime,
     unsubscribeState
   };
