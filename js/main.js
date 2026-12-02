@@ -1,6 +1,6 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 12: Integrates unified keyboard and mouse InputHandler into gameplay and state controls.
+ * Phase 13: Integrates RhythmSystem beat clock and timing window grading into gameplay.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
@@ -13,6 +13,7 @@ import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.j
 import { BalanceSystem } from './systems/balanceSystem.js';
 import { EpicycleSystem } from './systems/epicycleSystem.js';
 import { PinLockSystem } from './systems/pinLockSystem.js';
+import { RhythmSystem } from './systems/rhythmSystem.js';
 import { SolenoidSystem } from './systems/solenoidSystem.js';
 
 let initialized = false;
@@ -51,6 +52,7 @@ export function initApp() {
   const epicycleSystem = new EpicycleSystem(CONFIG);
   const solenoidSystem = new SolenoidSystem(CONFIG);
   const pinLockSystem = new PinLockSystem(CONFIG);
+  const rhythmSystem = new RhythmSystem(CONFIG);
 
   const runtime = {
     simulationTimeSec: 0,
@@ -60,8 +62,8 @@ export function initApp() {
   };
 
   /**
-   * Triggers a solenoid coil while PLAYING, evaluates pin-lock activation,
-   * and applies mechanical recoil or crystal shock to BalanceSystem.
+   * Triggers a solenoid coil while PLAYING, grades rhythmic timing, evaluates
+   * pin-lock activation, and applies mechanical recoil or crystal shock/bonus.
    * @param {string | number} target
    * @returns {object}
    */
@@ -78,16 +80,21 @@ export function initApp() {
       balanceSystem.applyTorqueImpulse(result.recoilTorque);
     }
 
+    const rhythmResult = rhythmSystem.evaluateHit(result.lane);
     const lockResult = pinLockSystem.attemptActivate({
       lane: result.lane,
-      aligned: result.aligned
+      aligned: result.aligned,
+      rhythmGrade: rhythmResult.grade
     });
 
     if (lockResult.recoilImpulse) {
       balanceSystem.applyTorqueImpulse(lockResult.recoilImpulse);
     }
     if (lockResult.shockDamage > 0) {
-      balanceSystem.applyShockDamage(lockResult.shockDamage, 'Solenoid misfire jarred the crystal');
+      const reason = lockResult.reason === 'off_beat'
+        ? 'Off-beat solenoid pulse jarred the crystal'
+        : 'Solenoid misfire jarred the crystal';
+      balanceSystem.applyShockDamage(lockResult.shockDamage, reason);
     }
     if (lockResult.crystalBonus > 0) {
       balanceSystem.stabilizeCrystal(lockResult.crystalBonus);
@@ -95,6 +102,7 @@ export function initApp() {
 
     return {
       ...result,
+      rhythmResult,
       lockResult
     };
   };
@@ -177,6 +185,7 @@ export function initApp() {
     }
     runtime.simulationTimeSec += dt;
 
+    rhythmSystem.update(dt);
     const epiResult = epicycleSystem.update(dt);
     solenoidSystem.update(dt, epicycleSystem.getTipStates(), epicycleSystem.hubX, epicycleSystem.hubY);
     pinLockSystem.update(dt);
@@ -191,7 +200,7 @@ export function initApp() {
       tiltInput,
       externalTorque: epiResult.continuousTorque
     });
-    // Phase 13 will integrate RhythmSystem beat evaluation here.
+    // Phases 14–16 will load level configs and evaluate win/lose transitions here.
   };
 
   /**
@@ -234,6 +243,7 @@ export function initApp() {
         balanceSystem.reset();
         epicycleSystem.reset();
         pinLockSystem.reset();
+        rhythmSystem.reset();
         solenoidSystem.reset(undefined, epicycleSystem.hubX, epicycleSystem.hubY);
         solenoidSystem.update(0, epicycleSystem.getTipStates(), epicycleSystem.hubX, epicycleSystem.hubY);
       }
@@ -260,6 +270,7 @@ export function initApp() {
     epicycleSystem,
     solenoidSystem,
     pinLockSystem,
+    rhythmSystem,
     triggerSolenoid,
     runtime,
     unsubscribeState,
