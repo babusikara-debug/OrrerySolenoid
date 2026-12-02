@@ -1,6 +1,6 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 17: Integrates HudRenderer and UiOverlay (Menu, Pause, Win, Lose, quick controls).
+ * Phase 18: Integrates AudioVfxSystem (particles, pulse rings, arcs, camera shake, Web Audio).
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
@@ -15,6 +15,7 @@ import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
 import { HudRenderer } from './rendering/hudRenderer.js';
 import { UiOverlay } from './rendering/uiOverlay.js';
+import { AudioVfxSystem } from './systems/audioVfxSystem.js';
 import { BalanceSystem } from './systems/balanceSystem.js';
 import { EpicycleSystem } from './systems/epicycleSystem.js';
 import { PinLockSystem } from './systems/pinLockSystem.js';
@@ -59,6 +60,7 @@ export function initApp() {
   const solenoidSystem = new SolenoidSystem(CONFIG);
   const pinLockSystem = new PinLockSystem(CONFIG);
   const rhythmSystem = new RhythmSystem(CONFIG);
+  const audioVfxSystem = new AudioVfxSystem(CONFIG);
 
   const levels = new Map([
     [1, assertValidLevel(LEVEL_1)],
@@ -69,7 +71,7 @@ export function initApp() {
     simulationTimeSec: 0,
     ambientTimeSec: 0,
     pointerTiltInput: 0,
-    muted: CONFIG.AUDIO.MUTED_BY_DEFAULT,
+    muted: audioVfxSystem.muted,
     currentLevel: levels.get(1),
     activeScene: null
   };
@@ -131,6 +133,7 @@ export function initApp() {
     runtime.currentLevel = level;
     runtime.simulationTimeSec = 0;
 
+    audioVfxSystem.clearEffects();
     balanceSystem.reset(level.balance);
     epicycleSystem.reset(level.arms);
     pinLockSystem.reset(level.pinLocks);
@@ -172,14 +175,17 @@ export function initApp() {
 
   if (overlayElement) {
     uiOverlay = new UiOverlay(overlayElement, {
-      onStartLevel: (levelNum) => stateManager.startLevel(levelNum),
+      onStartLevel: (levelNum) => {
+        audioVfxSystem.unlockAudio();
+        stateManager.startLevel(levelNum);
+      },
       onResume: () => stateManager.resume(),
       onPause: () => stateManager.pause(),
       onRestart: () => stateManager.restartLevel(),
       onNextLevel: () => startNextLevel(),
       onReturnMenu: () => stateManager.returnToMenu(),
       onToggleMute: () => {
-        runtime.muted = !runtime.muted;
+        runtime.muted = audioVfxSystem.toggleMute();
         syncOverlay();
       }
     });
@@ -188,7 +194,7 @@ export function initApp() {
 
   /**
    * Triggers a solenoid coil while PLAYING, grades rhythmic timing, evaluates
-   * pin-lock activation, applies recoil/shock, and checks run outcome.
+   * pin-lock activation, emits VFX/audio cues, and checks run outcome.
    * @param {string | number} target
    * @returns {object}
    */
@@ -201,6 +207,8 @@ export function initApp() {
       return result;
     }
 
+    audioVfxSystem.onSolenoidFired(result);
+
     if (result.recoilTorque) {
       balanceSystem.applyTorqueImpulse(result.recoilTorque);
     }
@@ -211,6 +219,19 @@ export function initApp() {
       aligned: result.aligned,
       rhythmGrade: rhythmResult.grade
     });
+
+    if (lockResult.activated) {
+      const targetLock = pinLockSystem.locks.find((l) => l.id === lockResult.lockId);
+      audioVfxSystem.onLockActivated({
+        fromX: result.x,
+        fromY: result.y,
+        toX: targetLock?.x ?? result.x,
+        toY: targetLock?.y ?? result.y,
+        grade: rhythmResult.grade
+      });
+    } else if (lockResult.shockDamage > 0) {
+      audioVfxSystem.onMisfire(result.x, result.y);
+    }
 
     if (lockResult.recoilImpulse) {
       balanceSystem.applyTorqueImpulse(lockResult.recoilImpulse);
@@ -244,6 +265,7 @@ export function initApp() {
   const unsubscribeInput = inputHandler.onAction((action) => {
     switch (action.type) {
       case 'triggerPrimary': {
+        audioVfxSystem.unlockAudio();
         if (!stateManager.isPlaying()) {
           return;
         }
@@ -254,6 +276,7 @@ export function initApp() {
         break;
       }
       case 'triggerSecondary': {
+        audioVfxSystem.unlockAudio();
         if (stateManager.isPlaying()) {
           triggerSolenoid(1);
         }
@@ -280,6 +303,7 @@ export function initApp() {
         break;
       }
       case 'pointerDown': {
+        audioVfxSystem.unlockAudio();
         if (!stateManager.isPlaying() || !action.inside) {
           return;
         }
@@ -301,20 +325,29 @@ export function initApp() {
   });
 
   /**
-   * Advances ambient sky motion (except while paused) and active gameplay while PLAYING.
+   * Advances ambient sky motion, VFX animations (except while paused), and gameplay while PLAYING.
    * @param {number} dt
    */
   const update = (dt) => {
     if (!stateManager.isPaused()) {
       runtime.ambientTimeSec += dt;
+      audioVfxSystem.update(dt);
     }
     if (!stateManager.isPlaying()) {
       return;
     }
     runtime.simulationTimeSec += dt;
 
-    rhythmSystem.update(dt);
+    const rhythmTick = rhythmSystem.update(dt);
+    if (rhythmTick.beatTicked) {
+      audioVfxSystem.onBeatTick(rhythmTick.isActiveBeat, epicycleSystem.hubX, epicycleSystem.hubY);
+    }
+
     const epiResult = epicycleSystem.update(dt);
+    for (const ev of epiResult.events) {
+      audioVfxSystem.onRetrogradeShift(ev.enteringRetrograde, epicycleSystem.hubX, epicycleSystem.hubY);
+    }
+
     solenoidSystem.update(dt, epicycleSystem.getTipStates(), epicycleSystem.hubX, epicycleSystem.hubY);
     pinLockSystem.update(dt);
 
@@ -338,6 +371,13 @@ export function initApp() {
   const render = () => {
     canvasManager.beginFrame();
     const ctx = canvasManager.getContext();
+
+    const shake = audioVfxSystem.getCameraOffset();
+    ctx.save();
+    if (shake.x !== 0 || shake.y !== 0) {
+      ctx.translate(shake.x, shake.y);
+    }
+
     backgroundRenderer.render(ctx, runtime.ambientTimeSec);
 
     const scene = stateManager.isMenu()
@@ -350,6 +390,8 @@ export function initApp() {
         };
 
     entityRenderer.render(ctx, scene, runtime.ambientTimeSec);
+    audioVfxSystem.render(ctx);
+    ctx.restore();
 
     if (!stateManager.isMenu()) {
       hudRenderer.render(ctx, {
@@ -361,7 +403,6 @@ export function initApp() {
         rhythm: rhythmSystem.getHudState()
       }, runtime.ambientTimeSec);
     }
-    // Phase 18 will add particle effects, pulse rings, and Web Audio cues here.
   };
 
   const gameLoop = new GameLoop(update, render, CONFIG.LOOP.MAX_DELTA_SEC);
@@ -373,6 +414,14 @@ export function initApp() {
 
     if (event.state !== GAME_STATES.PLAYING) {
       inputHandler.clearPressedState();
+    }
+
+    if (event.state === GAME_STATES.WIN) {
+      audioVfxSystem.onWin(balanceSystem.beam.x + balanceSystem.crystal.offset, balanceSystem.beam.y - 24);
+    } else if (event.state === GAME_STATES.LOSE) {
+      audioVfxSystem.onLose(balanceSystem.beam.x + balanceSystem.crystal.offset, balanceSystem.beam.y - 24);
+    } else if (event.state === GAME_STATES.MENU) {
+      audioVfxSystem.clearEffects();
     }
 
     if (event.state === GAME_STATES.PLAYING) {
@@ -403,6 +452,7 @@ export function initApp() {
     entityRenderer,
     hudRenderer,
     uiOverlay,
+    audioVfxSystem,
     balanceSystem,
     epicycleSystem,
     solenoidSystem,
@@ -439,6 +489,7 @@ export function destroyApp() {
   if (appContext.uiOverlay) {
     appContext.uiOverlay.destroy();
   }
+  appContext.audioVfxSystem.destroy();
   appContext.inputHandler.destroy();
   appContext.stateManager.destroy();
   appContext.canvasManager.destroy();
