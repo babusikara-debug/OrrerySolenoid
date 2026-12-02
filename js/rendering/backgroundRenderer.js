@@ -127,6 +127,9 @@ export class BackgroundRenderer {
     }
 
     const offscreen = document.createElement('canvas');
+    if (!offscreen) {
+      return null;
+    }
     offscreen.width = this.width;
     offscreen.height = this.height;
     const offCtx = typeof offscreen.getContext === 'function' ? offscreen.getContext('2d') : null;

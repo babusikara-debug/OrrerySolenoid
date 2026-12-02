@@ -1,6 +1,6 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 06: Wires BackgroundRenderer into the CanvasManager and GameLoop pipeline.
+ * Phase 07: Wires EntityRenderer into the render pipeline alongside BackgroundRenderer.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
@@ -8,6 +8,7 @@ import { CanvasManager } from './core/canvasManager.js';
 import { GameLoop } from './core/gameLoop.js';
 import { StateManager } from './core/stateManager.js';
 import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
+import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
 
 let initialized = false;
 let appContext = null;
@@ -37,10 +38,12 @@ export function initApp() {
 
   const stateManager = new StateManager(GAME_STATES.MENU, CONFIG);
   const backgroundRenderer = new BackgroundRenderer(CONFIG);
+  const entityRenderer = new EntityRenderer(CONFIG);
 
   const runtime = {
     simulationTimeSec: 0,
-    ambientTimeSec: 0
+    ambientTimeSec: 0,
+    activeScene: null
   };
 
   /**
@@ -65,7 +68,10 @@ export function initApp() {
     canvasManager.beginFrame();
     const ctx = canvasManager.getContext();
     backgroundRenderer.render(ctx, runtime.ambientTimeSec);
-    // Subsequent phases (07, 17, 18) will draw entities, HUD, and VFX here.
+
+    const scene = runtime.activeScene || createPreviewScene(runtime.ambientTimeSec, CONFIG);
+    entityRenderer.render(ctx, scene, runtime.ambientTimeSec);
+    // Subsequent phases (17, 18) will draw HUD and VFX layers here.
   };
 
   const gameLoop = new GameLoop(update, render, CONFIG.LOOP.MAX_DELTA_SEC);
@@ -92,6 +98,7 @@ export function initApp() {
     stateManager,
     gameLoop,
     backgroundRenderer,
+    entityRenderer,
     runtime,
     unsubscribeState
   };
