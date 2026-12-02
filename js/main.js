@@ -1,19 +1,20 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 05: Wires CanvasManager, StateManager, and GameLoop.
+ * Phase 06: Wires BackgroundRenderer into the CanvasManager and GameLoop pipeline.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
 import { CanvasManager } from './core/canvasManager.js';
 import { GameLoop } from './core/gameLoop.js';
 import { StateManager } from './core/stateManager.js';
+import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 
 let initialized = false;
 let appContext = null;
 
 /**
  * Bootstraps the application safely once DOM is ready.
- * @returns {{ canvasManager: CanvasManager, stateManager: StateManager, gameLoop: GameLoop } | null}
+ * @returns {object | null}
  */
 export function initApp() {
   if (initialized) {
@@ -35,16 +36,21 @@ export function initApp() {
   canvasManager.init();
 
   const stateManager = new StateManager(GAME_STATES.MENU, CONFIG);
+  const backgroundRenderer = new BackgroundRenderer(CONFIG);
 
   const runtime = {
-    simulationTimeSec: 0
+    simulationTimeSec: 0,
+    ambientTimeSec: 0
   };
 
   /**
-   * Advances active gameplay simulation only while PLAYING.
+   * Advances ambient sky motion (except while paused) and active gameplay while PLAYING.
    * @param {number} dt
    */
   const update = (dt) => {
+    if (!stateManager.isPaused()) {
+      runtime.ambientTimeSec += dt;
+    }
     if (!stateManager.isPlaying()) {
       return;
     }
@@ -57,7 +63,9 @@ export function initApp() {
    */
   const render = () => {
     canvasManager.beginFrame();
-    // Subsequent phases (06, 07, 17, 18) will draw background, entities, HUD, and VFX here.
+    const ctx = canvasManager.getContext();
+    backgroundRenderer.render(ctx, runtime.ambientTimeSec);
+    // Subsequent phases (07, 17, 18) will draw entities, HUD, and VFX here.
   };
 
   const gameLoop = new GameLoop(update, render, CONFIG.LOOP.MAX_DELTA_SEC);
@@ -83,6 +91,7 @@ export function initApp() {
     canvasManager,
     stateManager,
     gameLoop,
+    backgroundRenderer,
     runtime,
     unsubscribeState
   };
