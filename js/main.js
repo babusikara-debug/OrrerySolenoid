@@ -1,6 +1,6 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 15: Registers Level 2 – Complex Dual Target alongside Level 1.
+ * Phase 16: Integrates win, lose, run-summary telemetry, and instant restart handling.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
@@ -71,6 +71,53 @@ export function initApp() {
   };
 
   /**
+   * Builds a snapshot of run metrics for win/lose screens.
+   */
+  const buildRunSummary = () => {
+    const progress = pinLockSystem.getProgress();
+    const rhythm = rhythmSystem.getHudState();
+    return {
+      levelNumber: runtime.currentLevel.number,
+      levelName: runtime.currentLevel.name,
+      elapsedSec: Number(runtime.simulationTimeSec.toFixed(2)),
+      integrity: Math.round(balanceSystem.crystal.integrity),
+      unlockedCount: progress.unlockedCount,
+      totalCount: progress.totalCount,
+      bestStreak: rhythm.bestStreak,
+      rhythmStats: { ...rhythm.stats },
+      hasNextLevel: levels.has(runtime.currentLevel.number + 1)
+    };
+  };
+
+  /**
+   * Evaluates terminal win/lose conditions while PLAYING.
+   * Crystal failure takes precedence over simultaneous pin-lock completion.
+   * @returns {string | null} Resulting state if transitioned, else null
+   */
+  const evaluateRunOutcome = () => {
+    if (!stateManager.isPlaying()) {
+      return null;
+    }
+
+    if (balanceSystem.isFailed()) {
+      const reason = balanceSystem.crystal.failureReason || 'Crystal stability lost';
+      stateManager.lose(reason, buildRunSummary());
+      return GAME_STATES.LOSE;
+    }
+
+    if (pinLockSystem.isAllUnlocked()) {
+      const reason = `All ${pinLockSystem.locks.length} pin-locks harmonized`;
+      stateManager.win({
+        reason,
+        ...buildRunSummary()
+      });
+      return GAME_STATES.WIN;
+    }
+
+    return null;
+  };
+
+  /**
    * Loads and resets all gameplay systems for the requested level number.
    * @param {number} [levelNumber=1]
    * @returns {object}
@@ -91,8 +138,20 @@ export function initApp() {
   };
 
   /**
+   * Advances to the next available level or returns to MENU if none remains.
+   * @returns {boolean}
+   */
+  const startNextLevel = () => {
+    const nextNumber = stateManager.selectedLevel + 1;
+    if (levels.has(nextNumber)) {
+      return stateManager.startLevel(nextNumber);
+    }
+    return stateManager.returnToMenu();
+  };
+
+  /**
    * Triggers a solenoid coil while PLAYING, grades rhythmic timing, evaluates
-   * pin-lock activation, and applies mechanical recoil or crystal shock/bonus.
+   * pin-lock activation, applies recoil/shock, and checks run outcome.
    * @param {string | number} target
    * @returns {object}
    */
@@ -129,10 +188,13 @@ export function initApp() {
       balanceSystem.stabilizeCrystal(lockResult.crystalBonus);
     }
 
+    const outcome = evaluateRunOutcome();
+
     return {
       ...result,
       rhythmResult,
-      lockResult
+      lockResult,
+      outcome
     };
   };
 
@@ -229,7 +291,8 @@ export function initApp() {
       tiltInput,
       externalTorque: epiResult.continuousTorque
     });
-    // Phase 16 will evaluate win/lose state transitions here.
+
+    evaluateRunOutcome();
   };
 
   /**
@@ -294,6 +357,8 @@ export function initApp() {
     rhythmSystem,
     levels,
     loadLevel,
+    startNextLevel,
+    evaluateRunOutcome,
     triggerSolenoid,
     runtime,
     unsubscribeState,
