@@ -1,6 +1,6 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 08: Integrates BalanceSystem into the gameplay update and entity render pipeline.
+ * Phase 09: Integrates EpicycleSystem with retrograde torque coupling into update and render.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
@@ -10,6 +10,7 @@ import { StateManager } from './core/stateManager.js';
 import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
 import { BalanceSystem } from './systems/balanceSystem.js';
+import { EpicycleSystem } from './systems/epicycleSystem.js';
 
 let initialized = false;
 let appContext = null;
@@ -41,6 +42,7 @@ export function initApp() {
   const backgroundRenderer = new BackgroundRenderer(CONFIG);
   const entityRenderer = new EntityRenderer(CONFIG);
   const balanceSystem = new BalanceSystem(CONFIG);
+  const epicycleSystem = new EpicycleSystem(CONFIG);
 
   const runtime = {
     simulationTimeSec: 0,
@@ -60,8 +62,13 @@ export function initApp() {
       return;
     }
     runtime.simulationTimeSec += dt;
-    balanceSystem.update(dt);
-    // Subsequent phases (09–13) will update epicycles, solenoids, pin-locks, input, and rhythm here.
+
+    const epiResult = epicycleSystem.update(dt);
+    if (epiResult.torqueImpulse !== 0) {
+      balanceSystem.applyTorqueImpulse(epiResult.torqueImpulse);
+    }
+    balanceSystem.update(dt, { externalTorque: epiResult.continuousTorque });
+    // Subsequent phases (10–13) will update solenoids, pin-locks, input, and rhythm here.
   };
 
   /**
@@ -75,7 +82,11 @@ export function initApp() {
     const baseScene = runtime.activeScene || createPreviewScene(runtime.ambientTimeSec, CONFIG);
     const scene = stateManager.isMenu()
       ? baseScene
-      : { ...baseScene, ...balanceSystem.getRenderState() };
+      : {
+          ...baseScene,
+          ...epicycleSystem.getRenderState(),
+          ...balanceSystem.getRenderState()
+        };
 
     entityRenderer.render(ctx, scene, runtime.ambientTimeSec);
     // Subsequent phases (17, 18) will draw HUD and VFX layers here.
@@ -88,6 +99,7 @@ export function initApp() {
       if (event.isRestart || event.previousState === GAME_STATES.MENU || event.previousState === GAME_STATES.WIN || event.previousState === GAME_STATES.LOSE) {
         runtime.simulationTimeSec = 0;
         balanceSystem.reset();
+        epicycleSystem.reset();
       }
       gameLoop.resetTime();
     }
@@ -108,6 +120,7 @@ export function initApp() {
     backgroundRenderer,
     entityRenderer,
     balanceSystem,
+    epicycleSystem,
     runtime,
     unsubscribeState
   };
