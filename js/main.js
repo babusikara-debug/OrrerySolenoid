@@ -1,11 +1,12 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 11: Connects PinLockSystem with SolenoidSystem triggers and beam feedback.
+ * Phase 12: Integrates unified keyboard and mouse InputHandler into gameplay and state controls.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
 import { CanvasManager } from './core/canvasManager.js';
 import { GameLoop } from './core/gameLoop.js';
+import { InputHandler } from './core/inputHandler.js';
 import { StateManager } from './core/stateManager.js';
 import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
@@ -41,6 +42,9 @@ export function initApp() {
   canvasManager.init();
 
   const stateManager = new StateManager(GAME_STATES.MENU, CONFIG);
+  const inputHandler = new InputHandler(canvasManager, CONFIG);
+  inputHandler.init();
+
   const backgroundRenderer = new BackgroundRenderer(CONFIG);
   const entityRenderer = new EntityRenderer(CONFIG);
   const balanceSystem = new BalanceSystem(CONFIG);
@@ -51,6 +55,7 @@ export function initApp() {
   const runtime = {
     simulationTimeSec: 0,
     ambientTimeSec: 0,
+    pointerTiltInput: 0,
     activeScene: null
   };
 
@@ -94,6 +99,71 @@ export function initApp() {
     };
   };
 
+  const setCursor = (cursorValue) => {
+    if (canvasElement.style) {
+      canvasElement.style.cursor = cursorValue;
+    }
+  };
+
+  const unsubscribeInput = inputHandler.onAction((action) => {
+    switch (action.type) {
+      case 'triggerPrimary': {
+        if (!stateManager.isPlaying()) {
+          return;
+        }
+        const preferred = action.code === 'Space'
+          ? (solenoidSystem.solenoids.find((s) => s.aligned)?.id ?? 0)
+          : 0;
+        triggerSolenoid(preferred);
+        break;
+      }
+      case 'triggerSecondary': {
+        if (stateManager.isPlaying()) {
+          triggerSolenoid(1);
+        }
+        break;
+      }
+      case 'pause': {
+        stateManager.togglePause();
+        break;
+      }
+      case 'restart': {
+        if (!stateManager.isMenu()) {
+          stateManager.restartLevel();
+        }
+        break;
+      }
+      case 'pointerMove': {
+        if (stateManager.isPlaying() && action.inside) {
+          const hovered = solenoidSystem.setHoverAt(action.x, action.y);
+          setCursor(hovered ? 'pointer' : 'default');
+        } else {
+          solenoidSystem.setHoverAt(null, null);
+          setCursor('default');
+        }
+        break;
+      }
+      case 'pointerDown': {
+        if (!stateManager.isPlaying() || !action.inside) {
+          return;
+        }
+        const hitSolenoid = solenoidSystem.getSolenoidAt(action.x, action.y);
+        if (hitSolenoid) {
+          triggerSolenoid(hitSolenoid.id);
+        } else if (action.y >= 500 && action.y <= 660) {
+          runtime.pointerTiltInput = action.x < balanceSystem.beam.x ? -1 : 1;
+        }
+        break;
+      }
+      case 'pointerUp': {
+        runtime.pointerTiltInput = 0;
+        break;
+      }
+      default:
+        break;
+    }
+  });
+
   /**
    * Advances ambient sky motion (except while paused) and active gameplay while PLAYING.
    * @param {number} dt
@@ -114,8 +184,14 @@ export function initApp() {
     if (epiResult.torqueImpulse !== 0) {
       balanceSystem.applyTorqueImpulse(epiResult.torqueImpulse);
     }
-    balanceSystem.update(dt, { externalTorque: epiResult.continuousTorque });
-    // Subsequent phases (12–13) will connect keyboard/mouse controls and rhythm timing here.
+
+    const keyboardTilt = inputHandler.getTiltInput();
+    const tiltInput = keyboardTilt !== 0 ? keyboardTilt : runtime.pointerTiltInput;
+    balanceSystem.update(dt, {
+      tiltInput,
+      externalTorque: epiResult.continuousTorque
+    });
+    // Phase 13 will integrate RhythmSystem beat evaluation here.
   };
 
   /**
@@ -144,6 +220,14 @@ export function initApp() {
   const gameLoop = new GameLoop(update, render, CONFIG.LOOP.MAX_DELTA_SEC);
 
   const unsubscribeState = stateManager.subscribe((event) => {
+    runtime.pointerTiltInput = 0;
+    solenoidSystem.setHoverAt(null, null);
+    setCursor('default');
+
+    if (event.state !== GAME_STATES.PLAYING) {
+      inputHandler.clearPressedState();
+    }
+
     if (event.state === GAME_STATES.PLAYING) {
       if (event.isRestart || event.previousState === GAME_STATES.MENU || event.previousState === GAME_STATES.WIN || event.previousState === GAME_STATES.LOSE) {
         runtime.simulationTimeSec = 0;
@@ -168,6 +252,7 @@ export function initApp() {
   appContext = {
     canvasManager,
     stateManager,
+    inputHandler,
     gameLoop,
     backgroundRenderer,
     entityRenderer,
@@ -177,7 +262,8 @@ export function initApp() {
     pinLockSystem,
     triggerSolenoid,
     runtime,
-    unsubscribeState
+    unsubscribeState,
+    unsubscribeInput
   };
   return appContext;
 }
@@ -191,9 +277,13 @@ export function destroyApp() {
   }
 
   appContext.gameLoop.destroy();
+  if (typeof appContext.unsubscribeInput === 'function') {
+    appContext.unsubscribeInput();
+  }
   if (typeof appContext.unsubscribeState === 'function') {
     appContext.unsubscribeState();
   }
+  appContext.inputHandler.destroy();
   appContext.stateManager.destroy();
   appContext.canvasManager.destroy();
 
