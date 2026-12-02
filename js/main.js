@@ -1,6 +1,6 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 16: Integrates win, lose, run-summary telemetry, and instant restart handling.
+ * Phase 17: Integrates HudRenderer and UiOverlay (Menu, Pause, Win, Lose, quick controls).
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
@@ -13,6 +13,8 @@ import { LEVEL_2 } from './levels/level2.js';
 import { assertValidLevel } from './levels/levelSchema.js';
 import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
+import { HudRenderer } from './rendering/hudRenderer.js';
+import { UiOverlay } from './rendering/uiOverlay.js';
 import { BalanceSystem } from './systems/balanceSystem.js';
 import { EpicycleSystem } from './systems/epicycleSystem.js';
 import { PinLockSystem } from './systems/pinLockSystem.js';
@@ -51,6 +53,7 @@ export function initApp() {
 
   const backgroundRenderer = new BackgroundRenderer(CONFIG);
   const entityRenderer = new EntityRenderer(CONFIG);
+  const hudRenderer = new HudRenderer(CONFIG);
   const balanceSystem = new BalanceSystem(CONFIG);
   const epicycleSystem = new EpicycleSystem(CONFIG);
   const solenoidSystem = new SolenoidSystem(CONFIG);
@@ -66,6 +69,7 @@ export function initApp() {
     simulationTimeSec: 0,
     ambientTimeSec: 0,
     pointerTiltInput: 0,
+    muted: CONFIG.AUDIO.MUTED_BY_DEFAULT,
     currentLevel: levels.get(1),
     activeScene: null
   };
@@ -148,6 +152,39 @@ export function initApp() {
     }
     return stateManager.returnToMenu();
   };
+
+  const overlayElement = document.getElementById('ui-overlay');
+  let uiOverlay = null;
+
+  const syncOverlay = () => {
+    if (!uiOverlay) {
+      return;
+    }
+    uiOverlay.render({
+      state: stateManager.currentState,
+      levels: Array.from(levels.values()),
+      completedLevels: Array.from(stateManager.completedLevels),
+      outcome: stateManager.outcome,
+      currentLevel: runtime.currentLevel,
+      muted: runtime.muted
+    });
+  };
+
+  if (overlayElement) {
+    uiOverlay = new UiOverlay(overlayElement, {
+      onStartLevel: (levelNum) => stateManager.startLevel(levelNum),
+      onResume: () => stateManager.resume(),
+      onPause: () => stateManager.pause(),
+      onRestart: () => stateManager.restartLevel(),
+      onNextLevel: () => startNextLevel(),
+      onReturnMenu: () => stateManager.returnToMenu(),
+      onToggleMute: () => {
+        runtime.muted = !runtime.muted;
+        syncOverlay();
+      }
+    });
+    uiOverlay.init();
+  }
 
   /**
    * Triggers a solenoid coil while PLAYING, grades rhythmic timing, evaluates
@@ -313,7 +350,18 @@ export function initApp() {
         };
 
     entityRenderer.render(ctx, scene, runtime.ambientTimeSec);
-    // Subsequent phases (17, 18) will draw HUD and VFX layers here.
+
+    if (!stateManager.isMenu()) {
+      hudRenderer.render(ctx, {
+        level: runtime.currentLevel,
+        elapsedSec: runtime.simulationTimeSec,
+        pinLocks: pinLockSystem.getProgress(),
+        balance: balanceSystem.getTelemetry(),
+        retrograde: epicycleSystem.getRetrogradeStatus(),
+        rhythm: rhythmSystem.getHudState()
+      }, runtime.ambientTimeSec);
+    }
+    // Phase 18 will add particle effects, pulse rings, and Web Audio cues here.
   };
 
   const gameLoop = new GameLoop(update, render, CONFIG.LOOP.MAX_DELTA_SEC);
@@ -333,12 +381,15 @@ export function initApp() {
       }
       gameLoop.resetTime();
     }
+
+    syncOverlay();
   });
 
   canvasManager.onResize(() => {
     render();
   });
 
+  syncOverlay();
   render();
   gameLoop.start();
 
@@ -350,6 +401,8 @@ export function initApp() {
     gameLoop,
     backgroundRenderer,
     entityRenderer,
+    hudRenderer,
+    uiOverlay,
     balanceSystem,
     epicycleSystem,
     solenoidSystem,
@@ -360,6 +413,7 @@ export function initApp() {
     startNextLevel,
     evaluateRunOutcome,
     triggerSolenoid,
+    syncOverlay,
     runtime,
     unsubscribeState,
     unsubscribeInput
@@ -381,6 +435,9 @@ export function destroyApp() {
   }
   if (typeof appContext.unsubscribeState === 'function') {
     appContext.unsubscribeState();
+  }
+  if (appContext.uiOverlay) {
+    appContext.uiOverlay.destroy();
   }
   appContext.inputHandler.destroy();
   appContext.stateManager.destroy();

@@ -11,6 +11,8 @@
   --color-crystal-core: #b8f6ff;
   --color-crystal-glow: #42d4f4;
   --color-crystal-violet: #8c6ff7;
+  --color-success: #5ce0a0;
+  --color-danger: #ef5b5b;
 
   --color-text-primary: #f5ebd1;
   --color-text-muted: #a6997a;
@@ -86,4 +88,271 @@ body {
 
 .hidden {
   display: none !important;
+}
+
+/* Fantasy Mechanical Overlay Surfaces */
+.overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 2.5vw, 32px);
+  background: radial-gradient(circle at center, rgba(12, 20, 40, 0.65) 0%, rgba(6, 10, 20, 0.86) 100%);
+  backdrop-filter: blur(4px);
+}
+
+.brass-modal {
+  width: min(860px, 100%);
+  padding: clamp(18px, 2.6vw, 32px);
+  border-radius: 10px;
+  background: linear-gradient(165deg, rgba(18, 28, 56, 0.94) 0%, rgba(8, 13, 28, 0.96) 100%);
+  border: 1.5px solid rgba(230, 194, 105, 0.55);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.78),
+    inset 0 0 0 4px rgba(184, 137, 51, 0.12),
+    inset 0 0 28px rgba(66, 212, 244, 0.08);
+  text-align: center;
+}
+
+.compact-modal {
+  width: min(500px, 100%);
+}
+
+.modal-win {
+  border-color: rgba(92, 224, 160, 0.72);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.8),
+    0 0 28px rgba(66, 212, 244, 0.22),
+    inset 0 0 0 4px rgba(92, 224, 160, 0.12);
+}
+
+.modal-lose {
+  border-color: rgba(239, 91, 91, 0.68);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.8),
+    0 0 26px rgba(239, 91, 91, 0.18),
+    inset 0 0 0 4px rgba(239, 91, 91, 0.1);
+}
+
+.modal-eyebrow {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+  margin-bottom: 6px;
+}
+
+.game-title,
+.modal-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-text-primary);
+  text-shadow: 0 2px 14px rgba(230, 194, 105, 0.3);
+}
+
+.game-title {
+  font-size: clamp(1.7rem, 3.2vw, 2.5rem);
+  margin-bottom: 8px;
+}
+
+.modal-title {
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  margin-bottom: 8px;
+}
+
+.modal-subtitle {
+  max-width: 60ch;
+  margin: 0 auto 18px;
+  color: var(--color-text-muted);
+  font-size: clamp(0.8rem, 1.15vw, 0.94rem);
+  line-height: 1.45;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.level-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 8px;
+  background: rgba(12, 20, 40, 0.75);
+  border: 1px solid rgba(184, 137, 51, 0.38);
+  box-shadow: inset 0 0 18px rgba(6, 10, 20, 0.6);
+}
+
+.level-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.level-kicker {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+
+.crest-badge {
+  font-size: 0.68rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(166, 153, 122, 0.4);
+  color: var(--color-text-muted);
+}
+
+.crest-done {
+  border-color: rgba(92, 224, 160, 0.65);
+  color: var(--color-success);
+  background: rgba(92, 224, 160, 0.1);
+}
+
+.level-title {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  color: var(--color-text-primary);
+}
+
+.level-desc {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+  flex: 1;
+}
+
+.level-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--color-crystal-glow);
+}
+
+.controls-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 20px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(230, 194, 105, 0.2);
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
+}
+
+.controls-legend strong {
+  color: var(--color-gold);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.stat-cell {
+  padding: 10px;
+  border-radius: 6px;
+  background: rgba(6, 10, 20, 0.65);
+  border: 1px solid rgba(184, 137, 51, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stat-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-text-muted);
+}
+
+.stat-cell strong {
+  font-family: var(--font-mono);
+  font-size: 0.98rem;
+  color: var(--color-crystal-core);
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.brass-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 9px 18px;
+  border-radius: 6px;
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-text-primary);
+  background: linear-gradient(180deg, rgba(92, 65, 22, 0.78) 0%, rgba(56, 38, 12, 0.92) 100%);
+  border: 1px solid rgba(230, 194, 105, 0.6);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.brass-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-gold);
+  box-shadow: 0 0 14px rgba(230, 194, 105, 0.28);
+}
+
+.brass-btn-primary {
+  color: #110c04;
+  background: linear-gradient(180deg, #f1d484 0%, #c69436 100%);
+  border-color: #ffe8a8;
+}
+
+.brass-btn-ghost {
+  background: rgba(12, 20, 40, 0.72);
+  border-color: rgba(166, 153, 122, 0.4);
+  color: var(--color-text-muted);
+}
+
+.hud-quick-controls {
+  position: absolute;
+  right: 22px;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.brass-pill {
+  cursor: pointer;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  background: rgba(10, 16, 34, 0.82);
+  border: 1px solid rgba(230, 194, 105, 0.45);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.brass-pill:hover {
+  border-color: var(--color-gold);
+  background: rgba(24, 34, 68, 0.92);
+}
+
+@media (max-width: 640px) {
+  .level-grid {
+    grid-template-columns: 1fr;
+  }
 }
