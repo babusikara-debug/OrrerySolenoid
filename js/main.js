@@ -169,6 +169,7 @@ export function initApp() {
       completedLevels: Array.from(stateManager.completedLevels),
       outcome: stateManager.outcome,
       currentLevel: runtime.currentLevel,
+      attemptCount: stateManager.attemptCount,
       muted: runtime.muted
     });
   };
@@ -270,7 +271,9 @@ export function initApp() {
           return;
         }
         const preferred = action.code === 'Space'
-          ? (solenoidSystem.solenoids.find((s) => s.aligned)?.id ?? 0)
+          ? (solenoidSystem.solenoids.find((s) => s.aligned && pinLockSystem.getActiveLock(s.lane))?.id
+            ?? solenoidSystem.solenoids.find((s) => s.aligned)?.id
+            ?? 0)
           : 0;
         triggerSolenoid(preferred);
         break;
@@ -425,6 +428,9 @@ export function initApp() {
     }
 
     if (event.state === GAME_STATES.PLAYING) {
+      if (typeof document !== 'undefined' && typeof document.activeElement?.blur === 'function') {
+        document.activeElement.blur();
+      }
       if (event.isRestart || event.previousState === GAME_STATES.MENU || event.previousState === GAME_STATES.WIN || event.previousState === GAME_STATES.LOSE) {
         loadLevel(event.levelNumber);
       }

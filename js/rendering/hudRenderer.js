@@ -6,6 +6,7 @@
  */
 
 import { CONFIG } from '../config.js';
+import { addRoundedRectPath } from './canvasUtils.js';
 
 const TWO_PI = Math.PI * 2;
 
@@ -116,7 +117,7 @@ export class HudRenderer {
 
     ctx.fillStyle = 'rgba(6, 10, 20, 0.85)';
     ctx.beginPath();
-    ctx.roundRect(barX, barY, barW, barH, 6);
+    addRoundedRectPath(ctx, barX, barY, barW, barH, 6);
     ctx.fill();
 
     if (ratio > 0) {
@@ -127,14 +128,14 @@ export class HudRenderer {
           : this.palette.DANGER;
       ctx.fillStyle = fillColor;
       ctx.beginPath();
-      ctx.roundRect(barX + 1, barY + 1, Math.max(4, (barW - 2) * ratio), barH - 2, 5);
+      addRoundedRectPath(ctx, barX + 1, barY + 1, Math.max(4, (barW - 2) * ratio), barH - 2, 5);
       ctx.fill();
     }
 
     ctx.strokeStyle = this.palette.BRASS_MID;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(barX, barY, barW, barH, 6);
+    addRoundedRectPath(ctx, barX, barY, barW, barH, 6);
     ctx.stroke();
 
     // Balance center indicator or edge danger warning
@@ -174,7 +175,7 @@ export class HudRenderer {
     ctx.strokeStyle = accent;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.roundRect(boxX, boxY, boxW, 30, 15);
+    addRoundedRectPath(ctx, boxX, boxY, boxW, 30, 15);
     ctx.fill();
     ctx.stroke();
 
@@ -220,7 +221,7 @@ export class HudRenderer {
     ctx.strokeStyle = 'rgba(230, 194, 105, 0.45)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(centerX - halfWidth - 16, barY - 18, (halfWidth + 16) * 2, 36, 18);
+    addRoundedRectPath(ctx, centerX - halfWidth - 16, barY - 18, (halfWidth + 16) * 2, 36, 18);
     ctx.fill();
     ctx.stroke();
 
@@ -309,7 +310,7 @@ export class HudRenderer {
     ctx.strokeStyle = 'rgba(230, 194, 105, 0.48)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 8);
+    addRoundedRectPath(ctx, x, y, w, h, 8);
     ctx.fill();
     ctx.stroke();
 
@@ -317,7 +318,7 @@ export class HudRenderer {
     ctx.strokeStyle = 'rgba(184, 137, 51, 0.22)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(x + 4, y + 4, w - 8, h - 8, 5);
+    addRoundedRectPath(ctx, x + 4, y + 4, w - 8, h - 8, 5);
     ctx.stroke();
   }
 }

@@ -51,10 +51,15 @@ export class UiOverlay {
   }
 
   _handleClick(event) {
-    const target = event?.target?.closest ? event.target.closest('[data-action]') : event?.target;
+    const rawTarget = event?.target?.nodeType === 3 ? event.target.parentElement : event?.target;
+    const target = rawTarget?.closest ? rawTarget.closest('[data-action]') : rawTarget;
     const action = target?.dataset?.action;
     if (!action) {
       return;
+    }
+
+    if (typeof target.blur === 'function') {
+      target.blur();
     }
 
     switch (action) {
@@ -97,6 +102,7 @@ export class UiOverlay {
       completedLevels = [],
       outcome = { reason: '', details: null },
       currentLevel = null,
+      attemptCount = 0,
       muted = false
     } = viewModel;
 
@@ -106,6 +112,7 @@ export class UiOverlay {
       reason: outcome?.reason || '',
       level: currentLevel?.number || 1,
       elapsed: outcome?.details?.elapsedSec ?? null,
+      attemptCount,
       muted
     });
 

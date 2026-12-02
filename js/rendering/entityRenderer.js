@@ -6,6 +6,7 @@
  */
 
 import { CONFIG } from '../config.js';
+import { addRoundedRectPath } from './canvasUtils.js';
 
 const TWO_PI = Math.PI * 2;
 
@@ -364,7 +365,7 @@ export class EntityRenderer {
     ctx.strokeStyle = this.palette.BRASS_GOLD;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-24, -18, 48, 36, 6);
+    addRoundedRectPath(ctx, -24, -18, 48, 36, 6);
     ctx.fill();
     ctx.stroke();
 
@@ -536,7 +537,7 @@ export class EntityRenderer {
     ctx.strokeStyle = this.palette.BRASS_GOLD;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-halfLength, -beamHeight * 0.5, halfLength * 2, beamHeight, 5);
+    addRoundedRectPath(ctx, -halfLength, -beamHeight * 0.5, halfLength * 2, beamHeight, 5);
     ctx.fill();
     ctx.stroke();
 
