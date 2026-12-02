@@ -1,6 +1,6 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 13: Integrates RhythmSystem beat clock and timing window grading into gameplay.
+ * Phase 14: Integrates level schema validation and Level 1 – Controlled Tutorial loading.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
@@ -8,6 +8,8 @@ import { CanvasManager } from './core/canvasManager.js';
 import { GameLoop } from './core/gameLoop.js';
 import { InputHandler } from './core/inputHandler.js';
 import { StateManager } from './core/stateManager.js';
+import { LEVEL_1 } from './levels/level1.js';
+import { assertValidLevel } from './levels/levelSchema.js';
 import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
 import { BalanceSystem } from './systems/balanceSystem.js';
@@ -54,11 +56,36 @@ export function initApp() {
   const pinLockSystem = new PinLockSystem(CONFIG);
   const rhythmSystem = new RhythmSystem(CONFIG);
 
+  const levels = new Map([
+    [1, assertValidLevel(LEVEL_1)]
+  ]);
+
   const runtime = {
     simulationTimeSec: 0,
     ambientTimeSec: 0,
     pointerTiltInput: 0,
+    currentLevel: levels.get(1),
     activeScene: null
+  };
+
+  /**
+   * Loads and resets all gameplay systems for the requested level number.
+   * @param {number} [levelNumber=1]
+   * @returns {object}
+   */
+  const loadLevel = (levelNumber = 1) => {
+    const level = levels.get(levelNumber) || levels.get(1);
+    runtime.currentLevel = level;
+    runtime.simulationTimeSec = 0;
+
+    balanceSystem.reset(level.balance);
+    epicycleSystem.reset(level.arms);
+    pinLockSystem.reset(level.pinLocks);
+    rhythmSystem.reset(level.rhythm);
+    solenoidSystem.reset(level.solenoids, epicycleSystem.hubX, epicycleSystem.hubY);
+    solenoidSystem.update(0, epicycleSystem.getTipStates(), epicycleSystem.hubX, epicycleSystem.hubY);
+
+    return level;
   };
 
   /**
@@ -200,7 +227,7 @@ export function initApp() {
       tiltInput,
       externalTorque: epiResult.continuousTorque
     });
-    // Phases 14–16 will load level configs and evaluate win/lose transitions here.
+    // Phase 16 will evaluate win/lose state transitions here.
   };
 
   /**
@@ -211,11 +238,9 @@ export function initApp() {
     const ctx = canvasManager.getContext();
     backgroundRenderer.render(ctx, runtime.ambientTimeSec);
 
-    const baseScene = runtime.activeScene || createPreviewScene(runtime.ambientTimeSec, CONFIG);
     const scene = stateManager.isMenu()
-      ? baseScene
+      ? (runtime.activeScene || createPreviewScene(runtime.ambientTimeSec, CONFIG))
       : {
-          ...baseScene,
           ...epicycleSystem.getRenderState(),
           ...pinLockSystem.getRenderState(),
           ...solenoidSystem.getRenderState(),
@@ -239,13 +264,7 @@ export function initApp() {
 
     if (event.state === GAME_STATES.PLAYING) {
       if (event.isRestart || event.previousState === GAME_STATES.MENU || event.previousState === GAME_STATES.WIN || event.previousState === GAME_STATES.LOSE) {
-        runtime.simulationTimeSec = 0;
-        balanceSystem.reset();
-        epicycleSystem.reset();
-        pinLockSystem.reset();
-        rhythmSystem.reset();
-        solenoidSystem.reset(undefined, epicycleSystem.hubX, epicycleSystem.hubY);
-        solenoidSystem.update(0, epicycleSystem.getTipStates(), epicycleSystem.hubX, epicycleSystem.hubY);
+        loadLevel(event.levelNumber);
       }
       gameLoop.resetTime();
     }
@@ -271,6 +290,8 @@ export function initApp() {
     solenoidSystem,
     pinLockSystem,
     rhythmSystem,
+    levels,
+    loadLevel,
     triggerSolenoid,
     runtime,
     unsubscribeState,
