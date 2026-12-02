@@ -1,6 +1,6 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 14: Integrates level schema validation and Level 1 – Controlled Tutorial loading.
+ * Phase 15: Registers Level 2 – Complex Dual Target alongside Level 1.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
@@ -9,6 +9,7 @@ import { GameLoop } from './core/gameLoop.js';
 import { InputHandler } from './core/inputHandler.js';
 import { StateManager } from './core/stateManager.js';
 import { LEVEL_1 } from './levels/level1.js';
+import { LEVEL_2 } from './levels/level2.js';
 import { assertValidLevel } from './levels/levelSchema.js';
 import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
@@ -57,7 +58,8 @@ export function initApp() {
   const rhythmSystem = new RhythmSystem(CONFIG);
 
   const levels = new Map([
-    [1, assertValidLevel(LEVEL_1)]
+    [1, assertValidLevel(LEVEL_1)],
+    [2, assertValidLevel(LEVEL_2)]
   ]);
 
   const runtime = {
