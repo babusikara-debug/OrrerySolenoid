@@ -14,7 +14,7 @@ export const GAME_STATES = Object.freeze({
 
 export const CONFIG = Object.freeze({
   GAME_TITLE: 'OrrerySolenoid',
-  VERSION: '0.2.0',
+  VERSION: '1.0.0',
 
   CANVAS: Object.freeze({
     LOGICAL_WIDTH: 1280,
