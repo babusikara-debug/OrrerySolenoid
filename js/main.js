@@ -1,17 +1,18 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 03: Initializes CanvasManager with DPR scaling and resize handling.
+ * Phase 04: Initializes CanvasManager and StateManager.
  */
 
-import { CONFIG } from './config.js';
+import { CONFIG, GAME_STATES } from './config.js';
 import { CanvasManager } from './core/canvasManager.js';
+import { StateManager } from './core/stateManager.js';
 
 let initialized = false;
 let appContext = null;
 
 /**
  * Bootstraps the application safely once DOM is ready.
- * @returns {{ canvasManager: CanvasManager } | null}
+ * @returns {{ canvasManager: CanvasManager, stateManager: StateManager } | null}
  */
 export function initApp() {
   if (initialized) {
@@ -33,13 +34,15 @@ export function initApp() {
   canvasManager.init();
   canvasManager.beginFrame();
 
+  const stateManager = new StateManager(GAME_STATES.MENU, CONFIG);
+
   // Keep canvas painted on resize until the main GameLoop (Phase 05) takes over rendering.
   canvasManager.onResize(() => {
     canvasManager.beginFrame();
   });
 
   initialized = true;
-  appContext = { canvasManager };
+  appContext = { canvasManager, stateManager };
   return appContext;
 }
 
