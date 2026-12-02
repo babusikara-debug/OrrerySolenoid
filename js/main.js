@@ -1,6 +1,6 @@
 /**
  * Application entry point for OrrerySolenoid.
- * Phase 10: Integrates SolenoidSystem with epicycle alignment and balance recoil.
+ * Phase 11: Connects PinLockSystem with SolenoidSystem triggers and beam feedback.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
@@ -11,6 +11,7 @@ import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
 import { BalanceSystem } from './systems/balanceSystem.js';
 import { EpicycleSystem } from './systems/epicycleSystem.js';
+import { PinLockSystem } from './systems/pinLockSystem.js';
 import { SolenoidSystem } from './systems/solenoidSystem.js';
 
 let initialized = false;
@@ -45,6 +46,7 @@ export function initApp() {
   const balanceSystem = new BalanceSystem(CONFIG);
   const epicycleSystem = new EpicycleSystem(CONFIG);
   const solenoidSystem = new SolenoidSystem(CONFIG);
+  const pinLockSystem = new PinLockSystem(CONFIG);
 
   const runtime = {
     simulationTimeSec: 0,
@@ -53,7 +55,8 @@ export function initApp() {
   };
 
   /**
-   * Triggers a solenoid coil while PLAYING and applies mechanical recoil to the beam.
+   * Triggers a solenoid coil while PLAYING, evaluates pin-lock activation,
+   * and applies mechanical recoil or crystal shock to BalanceSystem.
    * @param {string | number} target
    * @returns {object}
    */
@@ -62,10 +65,33 @@ export function initApp() {
       return { fired: false, reason: 'not_playing' };
     }
     const result = solenoidSystem.trigger(target);
-    if (result.fired && result.recoilTorque) {
+    if (!result.fired) {
+      return result;
+    }
+
+    if (result.recoilTorque) {
       balanceSystem.applyTorqueImpulse(result.recoilTorque);
     }
-    return result;
+
+    const lockResult = pinLockSystem.attemptActivate({
+      lane: result.lane,
+      aligned: result.aligned
+    });
+
+    if (lockResult.recoilImpulse) {
+      balanceSystem.applyTorqueImpulse(lockResult.recoilImpulse);
+    }
+    if (lockResult.shockDamage > 0) {
+      balanceSystem.applyShockDamage(lockResult.shockDamage, 'Solenoid misfire jarred the crystal');
+    }
+    if (lockResult.crystalBonus > 0) {
+      balanceSystem.stabilizeCrystal(lockResult.crystalBonus);
+    }
+
+    return {
+      ...result,
+      lockResult
+    };
   };
 
   /**
@@ -83,12 +109,13 @@ export function initApp() {
 
     const epiResult = epicycleSystem.update(dt);
     solenoidSystem.update(dt, epicycleSystem.getTipStates(), epicycleSystem.hubX, epicycleSystem.hubY);
+    pinLockSystem.update(dt);
 
     if (epiResult.torqueImpulse !== 0) {
       balanceSystem.applyTorqueImpulse(epiResult.torqueImpulse);
     }
     balanceSystem.update(dt, { externalTorque: epiResult.continuousTorque });
-    // Subsequent phases (11–13) will connect pin-locks, input, and rhythm here.
+    // Subsequent phases (12–13) will connect keyboard/mouse controls and rhythm timing here.
   };
 
   /**
@@ -105,6 +132,7 @@ export function initApp() {
       : {
           ...baseScene,
           ...epicycleSystem.getRenderState(),
+          ...pinLockSystem.getRenderState(),
           ...solenoidSystem.getRenderState(),
           ...balanceSystem.getRenderState()
         };
@@ -121,6 +149,7 @@ export function initApp() {
         runtime.simulationTimeSec = 0;
         balanceSystem.reset();
         epicycleSystem.reset();
+        pinLockSystem.reset();
         solenoidSystem.reset(undefined, epicycleSystem.hubX, epicycleSystem.hubY);
         solenoidSystem.update(0, epicycleSystem.getTipStates(), epicycleSystem.hubX, epicycleSystem.hubY);
       }
@@ -145,6 +174,7 @@ export function initApp() {
     balanceSystem,
     epicycleSystem,
     solenoidSystem,
+    pinLockSystem,
     triggerSolenoid,
     runtime,
     unsubscribeState
