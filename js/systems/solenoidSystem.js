@@ -74,6 +74,7 @@ export class SolenoidSystem {
         hubAngle: cfg.hubAngle ?? computedHubAngle,
         lane: cfg.lane ?? index,
         armId: cfg.armId ?? null,
+        armIds: Array.isArray(cfg.armIds) ? [...cfg.armIds] : null,
         label: cfg.label ?? String(index + 1),
         alignmentToleranceRad: cfg.alignmentToleranceRad ?? this.defaults.ALIGNMENT_TOLERANCE_RAD,
         pulseDurationSec: cfg.pulseDurationSec ?? this.defaults.PULSE_DURATION_SEC,
@@ -115,6 +116,9 @@ export class SolenoidSystem {
       let isAligned = false;
 
       for (const tip of tipStates) {
+        if (sol.armIds && !sol.armIds.includes(tip.armId)) {
+          continue;
+        }
         if (sol.armId && tip.armId !== sol.armId) {
           continue;
         }

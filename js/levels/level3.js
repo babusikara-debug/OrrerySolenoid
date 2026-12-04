@@ -9,6 +9,9 @@ export const LEVEL_3 = Object.freeze({
   number: 3,
   name: 'Triple Synchronization',
   subtitle: 'Interconnected Triad Network',
+  difficulty: 'Harmonic',
+  objective: 'Synchronize 3 triad tiers (9 pin-locks) across Left, Right, and Apex coils.',
+  completionMessage: 'Triad network synchronized — all three harmonic tiers aligned.',
   meta: '3 Sync Lanes · 114 BPM · Triad Tiered Locks',
   description: 'Synchronize three interconnected solenoids across Left, Right, and Apex lanes. Complete each triad tier to unlock the next.',
 
@@ -56,11 +59,11 @@ export const LEVEL_3 = Object.freeze({
       y: 315,
       angle: -0.20,
       lane: 0,
-      armId: null,
+      armId: 'arm-triad-left',
       label: '1 / J',
-      alignmentToleranceRad: 0.35,
+      alignmentToleranceRad: 0.30,
       pulseDurationSec: 0.22,
-      cooldownDurationSec: 0.18,
+      cooldownDurationSec: 0.20,
       recoilImpulse: -0.20
     }),
     Object.freeze({
@@ -69,11 +72,11 @@ export const LEVEL_3 = Object.freeze({
       y: 315,
       angle: Math.PI + 0.20,
       lane: 1,
-      armId: null,
+      armId: 'arm-triad-right',
       label: '2 / K',
-      alignmentToleranceRad: 0.35,
+      alignmentToleranceRad: 0.30,
       pulseDurationSec: 0.22,
-      cooldownDurationSec: 0.18,
+      cooldownDurationSec: 0.20,
       recoilImpulse: 0.20
     }),
     Object.freeze({
@@ -83,10 +86,11 @@ export const LEVEL_3 = Object.freeze({
       angle: Math.PI * 0.5,
       lane: 2,
       armId: null,
+      armIds: Object.freeze(['arm-triad-left', 'arm-triad-right']),
       label: '3 / L',
-      alignmentToleranceRad: 0.35,
+      alignmentToleranceRad: 0.29,
       pulseDurationSec: 0.22,
-      cooldownDurationSec: 0.18,
+      cooldownDurationSec: 0.20,
       recoilImpulse: 0.16
     })
   ]),

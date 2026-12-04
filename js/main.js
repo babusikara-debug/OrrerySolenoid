@@ -88,16 +88,20 @@ export function initApp() {
   const buildRunSummary = () => {
     const progress = pinLockSystem.getProgress();
     const rhythm = rhythmSystem.getHudState();
+    const nextLevel = levels.get(runtime.currentLevel.number + 1) || null;
     return {
       levelNumber: runtime.currentLevel.number,
       levelName: runtime.currentLevel.name,
+      difficulty: runtime.currentLevel.difficulty || '',
+      objective: runtime.currentLevel.objective || '',
       elapsedSec: Number(runtime.simulationTimeSec.toFixed(2)),
       integrity: Math.round(balanceSystem.crystal.integrity),
       unlockedCount: progress.unlockedCount,
       totalCount: progress.totalCount,
       bestStreak: rhythm.bestStreak,
       rhythmStats: { ...rhythm.stats },
-      hasNextLevel: levels.has(runtime.currentLevel.number + 1)
+      hasNextLevel: Boolean(nextLevel),
+      nextLevelName: nextLevel ? nextLevel.name : ''
     };
   };
 
@@ -118,7 +122,8 @@ export function initApp() {
     }
 
     if (pinLockSystem.isAllUnlocked()) {
-      const reason = `All ${pinLockSystem.locks.length} pin-locks harmonized`;
+      const reason = runtime.currentLevel.completionMessage
+        || `All ${pinLockSystem.locks.length} pin-locks harmonized`;
       stateManager.win({
         reason,
         ...buildRunSummary()

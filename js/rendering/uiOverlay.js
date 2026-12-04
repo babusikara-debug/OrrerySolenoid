@@ -230,14 +230,20 @@ export class UiOverlay {
   _renderWinModal(outcome) {
     const d = outcome?.details || {};
     const stats = d.rhythmStats || { perfect: 0, good: 0, miss: 0 };
+    const nextLabel = d.nextLevelName
+      ? `Next: Trial ${(d.levelNumber || 1) + 1} — ${escapeHtml(d.nextLevelName)}`
+      : 'Next Trial →';
     const nextBtn = d.hasNextLevel
-      ? '<button type="button" class="brass-btn brass-btn-primary" data-action="next-level">Next Trial →</button>'
+      ? `<button type="button" class="brass-btn brass-btn-primary" data-action="next-level">${nextLabel}</button>`
       : '';
+    const eyebrow = d.difficulty
+      ? `Trial ${d.levelNumber ?? ''} Complete · ${escapeHtml(d.difficulty)}`
+      : 'Resonance Achieved';
 
     return `
       <section class="overlay-backdrop">
         <div class="brass-modal compact-modal modal-win">
-          <p class="modal-eyebrow">Resonance Achieved</p>
+          <p class="modal-eyebrow">${eyebrow}</p>
           <h2 class="modal-title">Orrery Harmonized</h2>
           <p class="modal-subtitle">${escapeHtml(outcome?.reason || 'All pin-locks harmonized')}</p>
 

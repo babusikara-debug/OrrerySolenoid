@@ -10,6 +10,9 @@ export const LEVEL_5 = Object.freeze({
   number: 5,
   name: 'Celestial Master Challenge',
   subtitle: 'Grand Quadrant Convergence',
+  difficulty: 'Master',
+  objective: 'Synchronize 3 master tiers (12 pin-locks) across all 4 interconnected coils.',
+  completionMessage: 'Grand Convergence achieved — all five celestial trials mastered!',
   meta: '4 Interconnected Lanes · 126 BPM · Master Convergence',
   description: 'Master the full four-coil celestial network across 12 synchronized pin-locks while 3 counter-rotating arms surge at 126 BPM.',
 
@@ -78,10 +81,11 @@ export const LEVEL_5 = Object.freeze({
       angle: 0,
       lane: 0,
       armId: null,
+      armIds: Object.freeze(['arm-master-inner', 'arm-master-outer']),
       label: '1 / J',
-      alignmentToleranceRad: 0.31,
+      alignmentToleranceRad: 0.24,
       pulseDurationSec: 0.20,
-      cooldownDurationSec: 0.16,
+      cooldownDurationSec: 0.22,
       recoilImpulse: -0.22
     }),
     Object.freeze({
@@ -91,10 +95,11 @@ export const LEVEL_5 = Object.freeze({
       angle: Math.PI,
       lane: 1,
       armId: null,
+      armIds: Object.freeze(['arm-master-mid', 'arm-master-outer']),
       label: '2 / K',
-      alignmentToleranceRad: 0.31,
+      alignmentToleranceRad: 0.24,
       pulseDurationSec: 0.20,
-      cooldownDurationSec: 0.16,
+      cooldownDurationSec: 0.22,
       recoilImpulse: 0.22
     }),
     Object.freeze({
@@ -104,10 +109,11 @@ export const LEVEL_5 = Object.freeze({
       angle: Math.PI * 0.5,
       lane: 2,
       armId: null,
+      armIds: Object.freeze(['arm-master-inner', 'arm-master-mid']),
       label: '3 / L',
-      alignmentToleranceRad: 0.31,
+      alignmentToleranceRad: 0.24,
       pulseDurationSec: 0.20,
-      cooldownDurationSec: 0.16,
+      cooldownDurationSec: 0.22,
       recoilImpulse: -0.18
     }),
     Object.freeze({
@@ -117,10 +123,11 @@ export const LEVEL_5 = Object.freeze({
       angle: -Math.PI * 0.5,
       lane: 3,
       armId: null,
+      armIds: Object.freeze(['arm-master-mid', 'arm-master-outer']),
       label: '4 / U',
-      alignmentToleranceRad: 0.31,
+      alignmentToleranceRad: 0.24,
       pulseDurationSec: 0.20,
-      cooldownDurationSec: 0.16,
+      cooldownDurationSec: 0.22,
       recoilImpulse: 0.18
     })
   ]),

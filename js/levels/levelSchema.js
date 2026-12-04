@@ -97,3 +97,41 @@ export function assertValidLevel(level) {
   }
   return level;
 }
+
+/**
+ * Verifies monotonic progression across an ordered array of levels.
+ * Returns { valid, issues } summarizing BPM, timing windows, lock count, and balance scaling.
+ * @param {Array<object>} levels
+ * @returns {{ valid: boolean, issues: string[] }}
+ */
+export function verifyProgressionCurve(levels) {
+  const issues = [];
+  if (!Array.isArray(levels) || levels.length < 2) {
+    return { valid: true, issues };
+  }
+
+  for (let i = 1; i < levels.length; i += 1) {
+    const prev = levels[i - 1];
+    const curr = levels[i];
+    if (curr.number <= prev.number) {
+      issues.push(`Level numbers must increase: ${prev.number} -> ${curr.number}`);
+    }
+    if (curr.rhythm.bpm < prev.rhythm.bpm) {
+      issues.push(`BPM decreased from Level ${prev.number} (${prev.rhythm.bpm}) to Level ${curr.number} (${curr.rhythm.bpm}).`);
+    }
+    if (curr.rhythm.perfectWindowSec > prev.rhythm.perfectWindowSec) {
+      issues.push(`Perfect window relaxed from Level ${prev.number} to Level ${curr.number}.`);
+    }
+    if (curr.pinLocks.length < prev.pinLocks.length) {
+      issues.push(`Pin-lock count decreased from Level ${prev.number} to Level ${curr.number}.`);
+    }
+    if ((curr.balance.GRAVITY_SLIDE_ACCEL ?? 0) < (prev.balance.GRAVITY_SLIDE_ACCEL ?? 0)) {
+      issues.push(`Gravity slide accel decreased from Level ${prev.number} to Level ${curr.number}.`);
+    }
+    if ((curr.balance.SAFE_ZONE_RATIO ?? 1) > (prev.balance.SAFE_ZONE_RATIO ?? 1)) {
+      issues.push(`Safe zone widened from Level ${prev.number} to Level ${curr.number}.`);
+    }
+  }
+
+  return { valid: issues.length === 0, issues };
+}

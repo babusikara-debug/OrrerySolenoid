@@ -10,6 +10,9 @@ export const LEVEL_4 = Object.freeze({
   number: 4,
   name: 'Retrograde Chaos',
   subtitle: 'Tri-Arm Reversal Storm',
+  difficulty: 'Tempest',
+  objective: 'Unlock 9 pin-locks across 3 lanes amid staggered retrograde reversals.',
+  completionMessage: 'Retrograde storm weathered — chaotic planetary reversals tamed.',
   meta: '3 Chaotic Arms · 120 BPM · Shifting Rotations',
   description: 'Three planetary arms reverse unpredictably out of phase while swapping secondary spin. Counter heavy jolts and pulse open coils on the beat.',
 
@@ -78,10 +81,11 @@ export const LEVEL_4 = Object.freeze({
       angle: -0.15,
       lane: 0,
       armId: null,
+      armIds: Object.freeze(['arm-chaos-1', 'arm-chaos-3']),
       label: '1 / J',
-      alignmentToleranceRad: 0.32,
+      alignmentToleranceRad: 0.27,
       pulseDurationSec: 0.21,
-      cooldownDurationSec: 0.17,
+      cooldownDurationSec: 0.20,
       recoilImpulse: -0.22
     }),
     Object.freeze({
@@ -91,10 +95,11 @@ export const LEVEL_4 = Object.freeze({
       angle: Math.PI + 0.15,
       lane: 1,
       armId: null,
+      armIds: Object.freeze(['arm-chaos-2', 'arm-chaos-3']),
       label: '2 / K',
-      alignmentToleranceRad: 0.32,
+      alignmentToleranceRad: 0.27,
       pulseDurationSec: 0.21,
-      cooldownDurationSec: 0.17,
+      cooldownDurationSec: 0.20,
       recoilImpulse: 0.22
     }),
     Object.freeze({
@@ -104,10 +109,11 @@ export const LEVEL_4 = Object.freeze({
       angle: Math.PI * 0.5,
       lane: 2,
       armId: null,
+      armIds: Object.freeze(['arm-chaos-1', 'arm-chaos-2']),
       label: '3 / L',
-      alignmentToleranceRad: 0.32,
+      alignmentToleranceRad: 0.27,
       pulseDurationSec: 0.21,
-      cooldownDurationSec: 0.17,
+      cooldownDurationSec: 0.20,
       recoilImpulse: -0.18
     })
   ]),

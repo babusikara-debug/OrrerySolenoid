@@ -62,24 +62,32 @@ export class HudRenderer {
     ctx.font = '600 13px Inter, sans-serif';
     ctx.fillText(`PIN-LOCKS  ${unlocked}/${total}`, 40, 68);
 
-    const pipStartX = 162;
-    const pipSpacing = Math.min(20, 140 / total);
+    const pipStartX = 160;
+    const pipRadius = total > 8 ? 4.2 : 5.5;
+    const pipSpacing = Math.min(20, 152 / total);
     for (let i = 0; i < total; i += 1) {
       const px = pipStartX + i * pipSpacing;
       const lit = i < unlocked;
       ctx.beginPath();
-      ctx.arc(px, 68, 5.5, 0, TWO_PI);
+      ctx.arc(px, 68, pipRadius, 0, TWO_PI);
       ctx.fillStyle = lit ? this.palette.SUCCESS : 'rgba(12, 20, 40, 0.9)';
       ctx.fill();
       ctx.strokeStyle = lit ? this.palette.CRYSTAL_CORE : this.palette.BRASS_MID;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
     }
 
-    // Elapsed time readout
+    // Difficulty / Sync Tier and elapsed time readout
+    ctx.fillStyle = this.palette.TEXT_MUTED;
+    ctx.font = '600 11px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    const tierTag = progress.syncMode === 'tiered'
+      ? `SYNC TIER ${Math.min(3, (progress.currentSyncTier || 0) + 1)}/3`
+      : (level.difficulty ? level.difficulty.toUpperCase() : 'TRIAL');
+    ctx.fillText(tierTag, 40, 86);
+
     const mins = Math.floor(elapsedSec / 60);
     const secs = (elapsedSec % 60).toFixed(1).padStart(4, '0');
-    ctx.fillStyle = this.palette.TEXT_MUTED;
     ctx.font = '600 12px monospace';
     ctx.textAlign = 'right';
     ctx.fillText(`${String(mins).padStart(2, '0')}:${secs}`, 318, 86);

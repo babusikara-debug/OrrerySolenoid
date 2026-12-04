@@ -9,6 +9,9 @@ export const LEVEL_2 = Object.freeze({
   number: 2,
   name: 'Complex Dual Target',
   subtitle: 'Split-Lane Coupled Orrery',
+  difficulty: 'Adept',
+  objective: 'Unlock 6 pin-locks across two opposing lanes at 108 BPM.',
+  completionMessage: 'Dual lanes harmonized — split-target coordination verified.',
   description: 'Coordinate both epicycle arms across split left and right lanes at 108 BPM while countering asymmetric retrograde jolts.',
 
   arms: Object.freeze([

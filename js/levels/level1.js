@@ -9,6 +9,9 @@ export const LEVEL_1 = Object.freeze({
   number: 1,
   name: 'Controlled Tutorial',
   subtitle: 'Single-Lane Celestial Alignment',
+  difficulty: 'Initiate',
+  objective: 'Unlock 3 single-lane pin-locks while keeping the crystal centered.',
+  completionMessage: 'Tutorial complete — basic alignment, rhythm, and balance mastered.',
   description: 'Align the primary epicycle arm with Solenoid 1, pulse on the beat to unlock all 3 pins, and keep the crystal steady.',
 
   arms: Object.freeze([
