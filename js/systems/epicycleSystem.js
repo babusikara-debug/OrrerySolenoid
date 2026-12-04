@@ -87,10 +87,12 @@ export class EpicycleSystem {
         progradeDurationSec: cfg.progradeDurationSec ?? 6.5,
         retrogradeDurationSec: cfg.retrogradeDurationSec ?? 3.5,
         retrogradeMultiplier: cfg.retrogradeMultiplier ?? -1.15,
+        secondaryRetrogradeMultiplier: cfg.secondaryRetrogradeMultiplier ?? null,
         retrogradeTorqueJolt: cfg.retrogradeTorqueJolt ?? 0.28,
         continuousTorqueWeight: cfg.continuousTorqueWeight ?? 0.16,
         cycleTimerSec: cfg.initialPhaseOffsetSec ?? 0,
         directionFactor: 1,
+        secondaryDirectionFactor: 1,
         retrograde: false,
         retrogradeWarning: false,
         jointX: 0,
@@ -150,7 +152,11 @@ export class EpicycleSystem {
       }
 
       arm.primaryAngle = normalizeAngle(arm.primaryAngle + arm.primarySpeed * arm.directionFactor * dt);
-      arm.secondaryAngle = normalizeAngle(arm.secondaryAngle + arm.secondarySpeed * arm.directionFactor * dt);
+      const secFactor = arm.secondaryRetrogradeMultiplier !== null && arm.retrograde
+        ? arm.secondaryRetrogradeMultiplier
+        : arm.directionFactor;
+      arm.secondaryDirectionFactor = secFactor;
+      arm.secondaryAngle = normalizeAngle(arm.secondaryAngle + arm.secondarySpeed * secFactor * dt);
 
       this._computePositions(arm);
 

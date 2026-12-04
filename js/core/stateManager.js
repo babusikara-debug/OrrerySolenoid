@@ -46,7 +46,7 @@ export class StateManager {
     this.previousState = null;
 
     this.selectedLevel = 1;
-    this.supportedLevels = new Set([1, 2, 3]);
+    this.supportedLevels = new Set([1, 2, 3, 4]);
     this.completedLevels = new Set();
     this.attemptCount = 0;
 

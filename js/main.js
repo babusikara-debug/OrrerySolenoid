@@ -11,6 +11,7 @@ import { StateManager } from './core/stateManager.js';
 import { LEVEL_1 } from './levels/level1.js';
 import { LEVEL_2 } from './levels/level2.js';
 import { LEVEL_3 } from './levels/level3.js';
+import { LEVEL_4 } from './levels/level4.js';
 import { assertValidLevel } from './levels/levelSchema.js';
 import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
@@ -66,7 +67,8 @@ export function initApp() {
   const levels = new Map([
     [1, assertValidLevel(LEVEL_1)],
     [2, assertValidLevel(LEVEL_2)],
-    [3, assertValidLevel(LEVEL_3)]
+    [3, assertValidLevel(LEVEL_3)],
+    [4, assertValidLevel(LEVEL_4)]
   ]);
 
   const runtime = {
