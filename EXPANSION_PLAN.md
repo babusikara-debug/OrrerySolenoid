@@ -82,15 +82,15 @@ Inspection of `.git` and remotes revealed an environment contamination issue fro
 
 ## 4. Phase 21–30 Continuation Roadmap
 
-| Phase | Title | Planned Scope & Key Files |
-| :--- | :--- | :--- |
-| **21** | Five-level expansion architecture | Audit Phase 20 codebase & Git state; author `EXPANSION_PLAN.md` (no gameplay edits). |
-| **22** | Level 3 - Triple Synchronization | Extend `CONFIG.INPUT`/`InputHandler` (`L`/`3`), add triad sync support if needed, create `js/levels/level3.js`, register Level 3. |
-| **23** | Level 4 - Retrograde Chaos | Enhance `EpicycleSystem` multi-arm chaotic reversal support, create `js/levels/level4.js`, register Level 4. |
-| **24** | Level 5 - Celestial Master Challenge | Extend `CONFIG.INPUT` (`U`/`4`) & interconnected multi-arm solenoid network, create `js/levels/level5.js`, register Level 5. |
-| **25** | Five-level progression and difficulty balancing | Tune progression curve across Levels 1–5, level-specific objective telemetry, difficulty badges, and verified playthrough durations. |
-| **26** | Level unlocking system | Implement `StateManager` 5-level unlock rules (`1` unlocked initially; `N` unlocks `N+1`) with safe `localStorage` persistence and reset/guard logic. |
-| **27** | Five-level selection interface | Upgrade `UiOverlay` and `css/styles.css` to a 5-trial celestial selection screen with locked/unlocked/completed indicators and seamless navigation. |
-| **28** | Advanced gameplay and visual polish | Add level-themed visual effects, sync/retrograde animations, transition polish, enriched procedural Web Audio cues, and render performance checks. |
-| **29** | Five-level testing and bug fixing | Expand `tests/verifyAll.mjs` to test all 5 levels independently (loading, controls, unlocking, win/lose/restart, resize) and resolve all defects. |
-| **30** | Final integration and release | Final 5-level regression verification, code cleanup, update `README.md` & roadmap, and release commit on `OrrerySolenoid.git`. |
+| Phase | Title | Status | Scope & Key Files |
+| :--- | :--- | :--- | :--- |
+| **21** | Five-level expansion architecture | Completed | Audit Phase 20 codebase & Git state; author `EXPANSION_PLAN.md`. |
+| **22** | Level 3 - Triple Synchronization | Completed | Extend `CONFIG.INPUT`/`InputHandler` (`L`/`3`), add tiered sync mode, create `js/levels/level3.js`. |
+| **23** | Level 4 - Retrograde Chaos | Completed | Enhance `EpicycleSystem` secondary reversal multipliers, create `js/levels/level4.js`. |
+| **24** | Level 5 - Celestial Master Challenge | Completed | Extend `CONFIG.INPUT` (`U`/`4`) & 4-coil interconnected network, create `js/levels/level5.js`. |
+| **25** | Five-level progression and difficulty balancing | Completed | Tune progression curve across Levels 1–5 (`verifyProgressionCurve`), objective telemetry, difficulty badges. |
+| **26** | Level unlocking system | Completed | Implement `StateManager` sequential unlocking (`1 → 5`) with safe `localStorage` persistence. |
+| **27** | Five-level selection interface | Completed | Upgrade `UiOverlay` & `styles.css` to 5-trial celestial selection screen with lock/completion indicators & navigation. |
+| **28** | Advanced gameplay and visual polish | Completed | Level-specific atmospheres, conduits, wake trails, floating callouts, transition banners, Web Audio cues, gear precomputation. |
+| **29** | Five-level testing and bug fixing | Completed | Expand `tests/verifyAll.mjs` to 12 full suites across all 5 levels; live browser & resize audit. |
+| **30** | Final integration and release | Completed | Final 5-level regression pass, code cleanup, `README.md` & roadmap update, v2.0.0 release preparation. |

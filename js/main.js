@@ -1,6 +1,7 @@
 /**
- * Application entry point for OrrerySolenoid.
- * Phase 18: Integrates AudioVfxSystem (particles, pulse rings, arcs, camera shake, Web Audio).
+ * Application entry point for OrrerySolenoid (v2.0.0).
+ * Coordinates the five-level runtime loop, progression/unlock state,
+ * physics/rhythm systems, audio/VFX feedback, and DOM UI overlays.
  */
 
 import { CONFIG, GAME_STATES } from './config.js';
