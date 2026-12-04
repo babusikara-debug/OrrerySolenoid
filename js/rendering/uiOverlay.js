@@ -99,6 +99,7 @@ export class UiOverlay {
     const {
       state,
       levels = [],
+      unlockedLevels = [1],
       completedLevels = [],
       outcome = { reason: '', details: null },
       currentLevel = null,
@@ -108,6 +109,7 @@ export class UiOverlay {
 
     const signature = JSON.stringify({
       state,
+      unlocked: unlockedLevels,
       completed: completedLevels,
       reason: outcome?.reason || '',
       level: currentLevel?.number || 1,
@@ -123,7 +125,7 @@ export class UiOverlay {
 
     switch (state) {
       case GAME_STATES.MENU:
-        this.container.innerHTML = this._renderMenu(levels, completedLevels);
+        this.container.innerHTML = this._renderMenu(levels, completedLevels, unlockedLevels);
         break;
       case GAME_STATES.PLAYING:
         this.container.innerHTML = this._renderPlayingBar(muted);
@@ -143,15 +145,24 @@ export class UiOverlay {
     }
   }
 
-  _renderMenu(levels, completedLevels) {
+  _renderMenu(levels, completedLevels, unlockedLevels = [1]) {
     const completedSet = new Set(completedLevels);
+    const unlockedSet = new Set(unlockedLevels);
     const cardsHtml = levels.map((lvl) => {
       const done = completedSet.has(lvl.number);
-      const badge = done ? '<span class="crest-badge crest-done">Harmonized ✓</span>' : '<span class="crest-badge">Awaiting Sync</span>';
+      const unlocked = unlockedSet.has(lvl.number) || done;
+      const badge = done
+        ? '<span class="crest-badge crest-done">Harmonized ✓</span>'
+        : unlocked
+          ? '<span class="crest-badge">Unlocked</span>'
+          : '<span class="crest-badge crest-locked">Locked</span>';
       const laneCount = new Set((lvl.pinLocks || []).map((l) => l.lane)).size || 1;
       const meta = lvl.meta || `${laneCount} ${laneCount === 1 ? 'Lane' : 'Lanes'} · ${lvl.rhythm?.bpm || 84} BPM · ${lvl.subtitle || ''}`;
+      const actionBtn = unlocked
+        ? `<button type="button" class="brass-btn brass-btn-primary" data-action="start-level" data-level="${lvl.number}">Engage Trial ${lvl.number}</button>`
+        : `<button type="button" class="brass-btn brass-btn-ghost" disabled>Complete Trial ${lvl.number - 1}</button>`;
       return `
-        <article class="level-card">
+        <article class="level-card ${unlocked ? '' : 'level-card-locked'}">
           <div class="level-card-header">
             <span class="level-kicker">Astrolabe Trial ${String(lvl.number).padStart(2, '0')}</span>
             ${badge}
@@ -159,9 +170,7 @@ export class UiOverlay {
           <h2 class="level-title">${escapeHtml(lvl.name)}</h2>
           <p class="level-desc">${escapeHtml(lvl.description || '')}</p>
           <p class="level-meta">${meta}</p>
-          <button type="button" class="brass-btn brass-btn-primary" data-action="start-level" data-level="${lvl.number}">
-            Engage Trial ${lvl.number}
-          </button>
+          ${actionBtn}
         </article>
       `;
     }).join('');

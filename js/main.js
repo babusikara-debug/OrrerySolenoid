@@ -177,6 +177,7 @@ export function initApp() {
     uiOverlay.render({
       state: stateManager.currentState,
       levels: Array.from(levels.values()),
+      unlockedLevels: Array.from(stateManager.unlockedLevels),
       completedLevels: Array.from(stateManager.completedLevels),
       outcome: stateManager.outcome,
       currentLevel: runtime.currentLevel,
@@ -188,6 +189,9 @@ export function initApp() {
   if (overlayElement) {
     uiOverlay = new UiOverlay(overlayElement, {
       onStartLevel: (levelNum) => {
+        if (!stateManager.isLevelUnlocked(levelNum)) {
+          return;
+        }
         audioVfxSystem.unlockAudio();
         stateManager.startLevel(levelNum);
       },

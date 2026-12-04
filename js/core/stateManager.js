@@ -31,12 +31,26 @@ const ALLOWED_TRANSITIONS = Object.freeze({
   ])
 });
 
+const DEFAULT_STORAGE_KEY = 'orrery_solenoid_progress_v1';
+
+function resolveDefaultStorage() {
+  try {
+    if (typeof globalThis !== 'undefined' && globalThis.localStorage) {
+      return globalThis.localStorage;
+    }
+  } catch {
+    // Ignore restricted storage access
+  }
+  return null;
+}
+
 export class StateManager {
   /**
    * @param {string} [initialState=GAME_STATES.MENU]
    * @param {object} [config=CONFIG]
+   * @param {object} [options={}]
    */
-  constructor(initialState = GAME_STATES.MENU, config = CONFIG) {
+  constructor(initialState = GAME_STATES.MENU, config = CONFIG, options = {}) {
     if (!VALID_STATES.has(initialState)) {
       throw new Error(`Invalid initial game state: "${initialState}"`);
     }
@@ -47,8 +61,12 @@ export class StateManager {
 
     this.selectedLevel = 1;
     this.supportedLevels = new Set([1, 2, 3, 4, 5]);
+    this.unlockedLevels = new Set([1]);
     this.completedLevels = new Set();
     this.attemptCount = 0;
+
+    this._storage = options.storage !== undefined ? options.storage : resolveDefaultStorage();
+    this._storageKey = options.storageKey || DEFAULT_STORAGE_KEY;
 
     this.outcome = {
       reason: '',
@@ -56,6 +74,7 @@ export class StateManager {
     };
 
     this._listeners = new Set();
+    this._loadProgress();
   }
 
   /**
@@ -120,6 +139,11 @@ export class StateManager {
       this.outcome = { reason: '', details: null };
     } else if (nextState === GAME_STATES.WIN) {
       this.completedLevels.add(this.selectedLevel);
+      const nextLevel = this.selectedLevel + 1;
+      if (this.supportedLevels.has(nextLevel)) {
+        this.unlockedLevels.add(nextLevel);
+      }
+      this._saveProgress();
       this.outcome = {
         reason: meta.reason || 'All pin-locks harmonized',
         details: meta.details || null
@@ -151,12 +175,115 @@ export class StateManager {
   }
 
   /**
-   * Selects the target level (if provided) and enters PLAYING state.
-   * @param {number} [levelNumber=this.selectedLevel]
+   * Returns whether a level is unlocked for play.
+   * @param {number} levelNumber
    * @returns {boolean}
    */
-  startLevel(levelNumber = this.selectedLevel) {
-    this.selectLevel(levelNumber);
+  isLevelUnlocked(levelNumber) {
+    return this.unlockedLevels.has(Number(levelNumber));
+  }
+
+  /**
+   * Returns whether a level has been completed.
+   * @param {number} levelNumber
+   * @returns {boolean}
+   */
+  isLevelCompleted(levelNumber) {
+    return this.completedLevels.has(Number(levelNumber));
+  }
+
+  /**
+   * Unlocks a supported level and persists progression.
+   * @param {number} levelNumber
+   * @returns {boolean}
+   */
+  unlockLevel(levelNumber) {
+    const parsed = Number(levelNumber);
+    if (!this.supportedLevels.has(parsed)) {
+      return false;
+    }
+    this.unlockedLevels.add(parsed);
+    this._saveProgress();
+    return true;
+  }
+
+  /**
+   * Resets progression back to initial state (only Level 1 unlocked).
+   */
+  resetProgress() {
+    this.unlockedLevels = new Set([1]);
+    this.completedLevels = new Set();
+    this.selectedLevel = 1;
+    this._saveProgress();
+  }
+
+  _loadProgress() {
+    if (!this._storage || typeof this._storage.getItem !== 'function') {
+      return;
+    }
+    try {
+      const raw = this._storage.getItem(this._storageKey);
+      if (!raw) {
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.unlockedLevels)) {
+        for (const lvl of parsed.unlockedLevels) {
+          const num = Number(lvl);
+          if (this.supportedLevels.has(num)) {
+            this.unlockedLevels.add(num);
+          }
+        }
+      }
+      if (Array.isArray(parsed?.completedLevels)) {
+        for (const lvl of parsed.completedLevels) {
+          const num = Number(lvl);
+          if (this.supportedLevels.has(num)) {
+            this.completedLevels.add(num);
+            this.unlockedLevels.add(num);
+            if (this.supportedLevels.has(num + 1)) {
+              this.unlockedLevels.add(num + 1);
+            }
+          }
+        }
+      }
+      this.unlockedLevels.add(1);
+    } catch {
+      // Ignore malformed stored progress
+    }
+  }
+
+  _saveProgress() {
+    if (!this._storage || typeof this._storage.setItem !== 'function') {
+      return;
+    }
+    try {
+      const payload = {
+        unlockedLevels: Array.from(this.unlockedLevels).sort((a, b) => a - b),
+        completedLevels: Array.from(this.completedLevels).sort((a, b) => a - b)
+      };
+      this._storage.setItem(this._storageKey, JSON.stringify(payload));
+    } catch {
+      // Ignore quota/private-mode storage write failures
+    }
+  }
+
+  /**
+   * Selects the target level (if unlocked, or bypassLock is true) and enters PLAYING state.
+   * @param {number} [levelNumber=this.selectedLevel]
+   * @param {object} [options={}]
+   * @param {boolean} [options.bypassLock=false]
+   * @returns {boolean}
+   */
+  startLevel(levelNumber = this.selectedLevel, { bypassLock = false } = {}) {
+    const parsed = Number(levelNumber);
+    if (!this.supportedLevels.has(parsed)) {
+      throw new Error(`Unsupported level number: ${levelNumber}`);
+    }
+    if (!bypassLock && !this.isLevelUnlocked(parsed)) {
+      return false;
+    }
+    this.selectLevel(parsed);
     return this.transitionTo(GAME_STATES.PLAYING, { action: 'start' });
   }
 
@@ -264,7 +391,8 @@ export class StateManager {
       previousState: this.previousState,
       selectedLevel: this.selectedLevel,
       attemptCount: this.attemptCount,
-      completedLevels: Array.from(this.completedLevels),
+      unlockedLevels: Array.from(this.unlockedLevels).sort((a, b) => a - b),
+      completedLevels: Array.from(this.completedLevels).sort((a, b) => a - b),
       outcome: { ...this.outcome }
     };
   }
