@@ -52,6 +52,7 @@ export class InputHandler {
     register(this.bindings.TRIGGER_PRIMARY, 'triggerPrimary');
     register(this.bindings.TRIGGER_SECONDARY, 'triggerSecondary');
     register(this.bindings.TRIGGER_TERTIARY, 'triggerTertiary');
+    register(this.bindings.TRIGGER_QUATERNARY, 'triggerQuaternary');
     register(this.bindings.PAUSE, 'pause');
     register(this.bindings.RESTART, 'restart');
     return map;

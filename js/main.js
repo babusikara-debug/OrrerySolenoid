@@ -12,6 +12,7 @@ import { LEVEL_1 } from './levels/level1.js';
 import { LEVEL_2 } from './levels/level2.js';
 import { LEVEL_3 } from './levels/level3.js';
 import { LEVEL_4 } from './levels/level4.js';
+import { LEVEL_5 } from './levels/level5.js';
 import { assertValidLevel } from './levels/levelSchema.js';
 import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
@@ -68,7 +69,8 @@ export function initApp() {
     [1, assertValidLevel(LEVEL_1)],
     [2, assertValidLevel(LEVEL_2)],
     [3, assertValidLevel(LEVEL_3)],
-    [4, assertValidLevel(LEVEL_4)]
+    [4, assertValidLevel(LEVEL_4)],
+    [5, assertValidLevel(LEVEL_5)]
   ]);
 
   const runtime = {
@@ -293,6 +295,13 @@ export function initApp() {
         audioVfxSystem.unlockAudio();
         if (stateManager.isPlaying()) {
           triggerSolenoid(2);
+        }
+        break;
+      }
+      case 'triggerQuaternary': {
+        audioVfxSystem.unlockAudio();
+        if (stateManager.isPlaying()) {
+          triggerSolenoid(3);
         }
         break;
       }
