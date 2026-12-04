@@ -10,6 +10,7 @@ import { InputHandler } from './core/inputHandler.js';
 import { StateManager } from './core/stateManager.js';
 import { LEVEL_1 } from './levels/level1.js';
 import { LEVEL_2 } from './levels/level2.js';
+import { LEVEL_3 } from './levels/level3.js';
 import { assertValidLevel } from './levels/levelSchema.js';
 import { BackgroundRenderer } from './rendering/backgroundRenderer.js';
 import { createPreviewScene, EntityRenderer } from './rendering/entityRenderer.js';
@@ -64,7 +65,8 @@ export function initApp() {
 
   const levels = new Map([
     [1, assertValidLevel(LEVEL_1)],
-    [2, assertValidLevel(LEVEL_2)]
+    [2, assertValidLevel(LEVEL_2)],
+    [3, assertValidLevel(LEVEL_3)]
   ]);
 
   const runtime = {
@@ -136,7 +138,7 @@ export function initApp() {
     audioVfxSystem.clearEffects();
     balanceSystem.reset(level.balance);
     epicycleSystem.reset(level.arms);
-    pinLockSystem.reset(level.pinLocks);
+    pinLockSystem.reset(level.pinLocks, level.pinLockOptions || {});
     rhythmSystem.reset(level.rhythm);
     solenoidSystem.reset(level.solenoids, epicycleSystem.hubX, epicycleSystem.hubY);
     solenoidSystem.update(0, epicycleSystem.getTipStates(), epicycleSystem.hubX, epicycleSystem.hubY);
@@ -282,6 +284,13 @@ export function initApp() {
         audioVfxSystem.unlockAudio();
         if (stateManager.isPlaying()) {
           triggerSolenoid(1);
+        }
+        break;
+      }
+      case 'triggerTertiary': {
+        audioVfxSystem.unlockAudio();
+        if (stateManager.isPlaying()) {
+          triggerSolenoid(2);
         }
         break;
       }

@@ -148,9 +148,8 @@ export class UiOverlay {
     const cardsHtml = levels.map((lvl) => {
       const done = completedSet.has(lvl.number);
       const badge = done ? '<span class="crest-badge crest-done">Harmonized ✓</span>' : '<span class="crest-badge">Awaiting Sync</span>';
-      const meta = lvl.number === 1
-        ? 'Single Lane · 78 BPM · Gentle Retrograde'
-        : 'Dual Split Lanes · 108 BPM · Tighter Balance';
+      const laneCount = new Set((lvl.pinLocks || []).map((l) => l.lane)).size || 1;
+      const meta = lvl.meta || `${laneCount} ${laneCount === 1 ? 'Lane' : 'Lanes'} · ${lvl.rhythm?.bpm || 84} BPM · ${lvl.subtitle || ''}`;
       return `
         <article class="level-card">
           <div class="level-card-header">

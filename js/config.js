@@ -80,6 +80,7 @@ export const CONFIG = Object.freeze({
     TILT_RIGHT: Object.freeze(['KeyD', 'ArrowRight']),
     TRIGGER_PRIMARY: Object.freeze(['Space', 'KeyJ', 'Digit1']),
     TRIGGER_SECONDARY: Object.freeze(['KeyK', 'Digit2']),
+    TRIGGER_TERTIARY: Object.freeze(['KeyL', 'Digit3']),
     PAUSE: Object.freeze(['Escape', 'KeyP']),
     RESTART: Object.freeze(['KeyR'])
   }),

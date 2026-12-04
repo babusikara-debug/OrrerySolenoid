@@ -1,7 +1,7 @@
 /**
  * Pin-lock activation system for OrrerySolenoid.
- * Manages single- and dual-lane sequential pin-locks, alignment/rhythm validation,
- * unlock flash animations, progress telemetry, and mechanical recoil impulses.
+ * Manages single- and multi-lane sequential pin-locks, optional tiered
+ * synchronization across lanes, alignment/rhythm validation, and recoil impulses.
  */
 
 import { CONFIG } from '../config.js';
@@ -20,6 +20,8 @@ export class PinLockSystem {
     this.config = config;
     this.locks = [];
     this.requireAlignment = true;
+    this.syncMode = 'sequential';
+    this.currentSyncTier = 0;
     this.reset();
   }
 
@@ -34,6 +36,8 @@ export class PinLockSystem {
       : DEFAULT_PIN_LOCKS;
 
     this.requireAlignment = options.requireAlignment ?? true;
+    this.syncMode = options.syncMode === 'tiered' ? 'tiered' : 'sequential';
+    this.currentSyncTier = 0;
 
     this.locks = configs.map((cfg, index) => ({
       id: cfg.id || `lock-${index + 1}`,
@@ -51,7 +55,8 @@ export class PinLockSystem {
   }
 
   /**
-   * Marks the first remaining locked pin in each lane as active.
+   * Marks the next unlockable pin in each lane as active.
+   * In 'tiered' syncMode, all lanes must complete tier k before any lane opens tier k+1.
    */
   _syncActiveTargets() {
     const lanes = new Map();
@@ -65,6 +70,26 @@ export class PinLockSystem {
 
     for (const laneLocks of lanes.values()) {
       laneLocks.sort((a, b) => a.order - b.order);
+    }
+
+    if (this.syncMode === 'tiered') {
+      let minUnlocked = Infinity;
+      for (const laneLocks of lanes.values()) {
+        const unlockedInLane = laneLocks.filter((l) => l.unlocked).length;
+        minUnlocked = Math.min(minUnlocked, unlockedInLane);
+      }
+      this.currentSyncTier = Number.isFinite(minUnlocked) ? minUnlocked : 0;
+
+      for (const laneLocks of lanes.values()) {
+        const tierLock = laneLocks[this.currentSyncTier];
+        if (tierLock && !tierLock.unlocked) {
+          tierLock.active = true;
+        }
+      }
+      return;
+    }
+
+    for (const laneLocks of lanes.values()) {
       const nextLock = laneLocks.find((lock) => !lock.unlocked);
       if (nextLock) {
         nextLock.active = true;
@@ -98,9 +123,11 @@ export class PinLockSystem {
   attemptActivate({ lane = 0, aligned = true, rhythmGrade = null } = {}) {
     const activeLock = this.getActiveLock(lane);
     if (!activeLock) {
+      const waitingSync = this.syncMode === 'tiered'
+        && this.locks.some((l) => l.lane === lane && !l.unlocked);
       return {
         activated: false,
-        reason: 'lane_complete',
+        reason: waitingSync ? 'awaiting_sync' : 'lane_complete',
         lane,
         allUnlocked: this.isAllUnlocked(),
         shockDamage: 0,
@@ -132,12 +159,18 @@ export class PinLockSystem {
       };
     }
 
+    const previousTier = this.currentSyncTier;
     activeLock.unlocked = true;
     activeLock.active = false;
     activeLock.pulseFlash = 1;
     this._syncActiveTargets();
 
+    const syncTierCompleted = this.syncMode === 'tiered'
+      && (this.currentSyncTier > previousTier || this.isAllUnlocked());
+
     const progress = this.getProgress();
+    const crystalBonus = (rhythmGrade === 'PERFECT' ? 4 : 0) + (syncTierCompleted ? 5 : 0);
+
     return {
       activated: true,
       reason: 'unlocked',
@@ -146,14 +179,16 @@ export class PinLockSystem {
       unlockedCount: progress.unlockedCount,
       totalCount: progress.totalCount,
       allUnlocked: progress.unlockedCount === progress.totalCount,
+      syncTierCompleted,
+      syncTier: this.currentSyncTier,
       shockDamage: 0,
       recoilImpulse: activeLock.recoilImpulse,
-      crystalBonus: rhythmGrade === 'PERFECT' ? 4 : 0
+      crystalBonus
     };
   }
 
   /**
-   * Returns the current active lock for a given lane, or null if lane is complete.
+   * Returns the current active lock for a given lane, or null if complete/waiting sync.
    * @param {number} lane
    * @returns {object | null}
    */
@@ -192,6 +227,8 @@ export class PinLockSystem {
       unlockedCount,
       totalCount,
       ratio: totalCount > 0 ? unlockedCount / totalCount : 0,
+      syncMode: this.syncMode,
+      currentSyncTier: this.currentSyncTier,
       lanes: laneStats
     };
   }
