@@ -91,6 +91,33 @@ body {
 }
 
 /* Fantasy Mechanical Overlay Surfaces */
+@keyframes backdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes hudFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .overlay-backdrop {
   position: absolute;
   inset: 0;
@@ -101,6 +128,7 @@ body {
   padding: clamp(10px, 1.8vw, 22px);
   background: radial-gradient(circle at center, rgba(12, 20, 40, 0.65) 0%, rgba(6, 10, 20, 0.88) 100%);
   backdrop-filter: blur(4px);
+  animation: backdropFadeIn 0.22s ease-out;
 }
 
 .brass-modal {
@@ -117,6 +145,7 @@ body {
     inset 0 0 0 4px rgba(184, 137, 51, 0.12),
     inset 0 0 28px rgba(66, 212, 244, 0.08);
   text-align: center;
+  animation: modalEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .menu-modal {
@@ -558,6 +587,7 @@ body {
   align-items: center;
   gap: 8px;
   pointer-events: auto;
+  animation: hudFadeIn 0.2s ease-out;
 }
 
 .hud-trial-badge {

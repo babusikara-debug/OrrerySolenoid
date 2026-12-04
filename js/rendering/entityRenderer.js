@@ -118,7 +118,8 @@ export class EntityRenderer {
     }
 
     ctx.save();
-    this._renderOrreryBase(ctx, scene.orrery);
+    this._renderOrreryBase(ctx, scene.orrery, timeSec, scene.levelNumber || 0);
+    this._renderSolenoidConduits(ctx, scene.orrery, scene.solenoids || []);
     this._renderPinLocks(ctx, scene.pinLocks || [], timeSec);
     this._renderSolenoids(ctx, scene.solenoids || [], timeSec);
     this._renderEpicycles(ctx, scene.epicycles || [], timeSec);
@@ -126,7 +127,7 @@ export class EntityRenderer {
     ctx.restore();
   }
 
-  _renderOrreryBase(ctx, orrery) {
+  _renderOrreryBase(ctx, orrery, timeSec = 0, levelNumber = 0) {
     if (!orrery) {
       return;
     }
@@ -145,6 +146,22 @@ export class EntityRenderer {
       ctx.stroke();
     }
     ctx.setLineDash([]);
+
+    // Rotating escapement dial ticks around central hub
+    ctx.save();
+    const spinRate = levelNumber >= 4 ? -0.75 : 0.45;
+    ctx.rotate(timeSec * spinRate);
+    ctx.strokeStyle = levelNumber === 4 ? 'rgba(140, 111, 247, 0.55)' : 'rgba(230, 194, 105, 0.45)';
+    ctx.lineWidth = 1.5;
+    const tickCount = levelNumber >= 5 ? 12 : 8;
+    for (let i = 0; i < tickCount; i += 1) {
+      const a = (i * TWO_PI) / tickCount;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 33, Math.sin(a) * 33);
+      ctx.lineTo(Math.cos(a) * (i % 2 === 0 ? 41 : 37), Math.sin(a) * (i % 2 === 0 ? 41 : 37));
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // Central brass sun-hub
     const hubGrad = ctx.createRadialGradient(-6, -6, 4, 0, 0, 30);
@@ -172,6 +189,26 @@ export class EntityRenderer {
       ctx.fill();
     }
 
+    ctx.restore();
+  }
+
+  _renderSolenoidConduits(ctx, orrery, solenoids) {
+    if (!orrery || solenoids.length === 0) {
+      return;
+    }
+
+    ctx.save();
+    for (const sol of solenoids) {
+      const activeGlow = sol.aligned || sol.energized;
+      ctx.strokeStyle = activeGlow ? 'rgba(66, 212, 244, 0.42)' : 'rgba(184, 137, 51, 0.16)';
+      ctx.lineWidth = activeGlow ? 2.4 : 1.4;
+      ctx.setLineDash(activeGlow ? [] : [5, 7]);
+      ctx.beginPath();
+      ctx.moveTo(orrery.hubX, orrery.hubY);
+      ctx.lineTo(sol.x, sol.y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
     ctx.restore();
   }
 
@@ -215,6 +252,15 @@ export class EntityRenderer {
       ctx.arc(jointX, jointY, arm.secondaryRadius, 0, TWO_PI);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      // Directional sweep wake arc behind tip conductor
+      const tipAngle = Math.atan2(tipY - jointY, tipX - jointX);
+      const wakeSpan = retrograde ? -0.85 : 0.85;
+      ctx.strokeStyle = retrograde ? 'rgba(140, 111, 247, 0.55)' : 'rgba(66, 212, 244, 0.48)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(jointX, jointY, arm.secondaryRadius, tipAngle - wakeSpan, tipAngle, wakeSpan < 0);
+      ctx.stroke();
     }
 
     // Secondary brass arm linkage

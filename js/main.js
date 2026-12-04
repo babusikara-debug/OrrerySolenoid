@@ -195,13 +195,33 @@ export function initApp() {
         audioVfxSystem.unlockAudio();
         stateManager.startLevel(levelNum);
       },
-      onResume: () => stateManager.resume(),
-      onPause: () => stateManager.pause(),
-      onRestart: () => stateManager.restartLevel(),
-      onNextLevel: () => startNextLevel(),
-      onReturnMenu: () => stateManager.returnToMenu(),
+      onResume: () => {
+        audioVfxSystem.unlockAudio();
+        audioVfxSystem.onUiClick();
+        stateManager.resume();
+      },
+      onPause: () => {
+        audioVfxSystem.onUiClick();
+        stateManager.pause();
+      },
+      onRestart: () => {
+        audioVfxSystem.unlockAudio();
+        stateManager.restartLevel();
+      },
+      onNextLevel: () => {
+        audioVfxSystem.unlockAudio();
+        startNextLevel();
+      },
+      onReturnMenu: () => {
+        audioVfxSystem.onUiClick();
+        stateManager.returnToMenu();
+      },
       onToggleMute: () => {
         runtime.muted = audioVfxSystem.toggleMute();
+        if (!runtime.muted) {
+          audioVfxSystem.unlockAudio();
+          audioVfxSystem.onUiClick();
+        }
         syncOverlay();
       }
     });
@@ -243,10 +263,12 @@ export function initApp() {
         fromY: result.y,
         toX: targetLock?.x ?? result.x,
         toY: targetLock?.y ?? result.y,
-        grade: rhythmResult.grade
+        grade: rhythmResult.grade,
+        streak: rhythmResult.streak
       });
     } else if (lockResult.shockDamage > 0) {
-      audioVfxSystem.onMisfire(result.x, result.y);
+      const misfireLabel = lockResult.reason === 'off_beat' ? 'OFF BEAT' : 'MISFIRE';
+      audioVfxSystem.onMisfire(result.x, result.y, misfireLabel);
     }
 
     if (lockResult.recoilImpulse) {
@@ -410,7 +432,8 @@ export function initApp() {
       ctx.translate(shake.x, shake.y);
     }
 
-    backgroundRenderer.render(ctx, runtime.ambientTimeSec);
+    const activeLevelNumber = stateManager.isMenu() ? 0 : runtime.currentLevel.number;
+    backgroundRenderer.render(ctx, runtime.ambientTimeSec, activeLevelNumber);
 
     const scene = stateManager.isMenu()
       ? (runtime.activeScene || createPreviewScene(runtime.ambientTimeSec, CONFIG))
@@ -418,7 +441,8 @@ export function initApp() {
           ...epicycleSystem.getRenderState(),
           ...pinLockSystem.getRenderState(),
           ...solenoidSystem.getRenderState(),
-          ...balanceSystem.getRenderState()
+          ...balanceSystem.getRenderState(),
+          levelNumber: runtime.currentLevel.number
         };
 
     entityRenderer.render(ctx, scene, runtime.ambientTimeSec);
@@ -462,6 +486,7 @@ export function initApp() {
       }
       if (event.isRestart || event.previousState === GAME_STATES.MENU || event.previousState === GAME_STATES.WIN || event.previousState === GAME_STATES.LOSE) {
         loadLevel(event.levelNumber);
+        audioVfxSystem.onLevelStart(runtime.currentLevel);
       }
       gameLoop.resetTime();
     }

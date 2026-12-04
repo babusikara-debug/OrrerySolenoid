@@ -73,10 +73,10 @@ export class BackgroundRenderer {
   }
 
   /**
-   * Defines peripheral decorative brass clockwork gears that stay behind interactive elements.
+   * Defines peripheral decorative brass clockwork gears with precomputed local geometry.
    */
   _createDecorativeGears() {
-    return [
+    const specs = [
       { x: 108, y: 112, radius: 96, teeth: 20, speed: 0.09, spokes: 5, alpha: 0.14 },
       { x: 224, y: 168, radius: 52, teeth: 12, speed: -0.15, spokes: 4, alpha: 0.12 },
       { x: 1172, y: 122, radius: 108, teeth: 22, speed: -0.075, spokes: 6, alpha: 0.14 },
@@ -84,24 +84,61 @@ export class BackgroundRenderer {
       { x: 150, y: 632, radius: 118, teeth: 24, speed: -0.06, spokes: 6, alpha: 0.13 },
       { x: 1136, y: 624, radius: 114, teeth: 24, speed: 0.065, spokes: 6, alpha: 0.13 }
     ];
+    return specs.map((gear) => this._buildGearGeometry(gear));
+  }
+
+  _buildGearGeometry(gear) {
+    const { radius, teeth, spokes } = gear;
+    const innerRim = radius * 0.78;
+    const hubRim = radius * 0.22;
+    const toothDepth = Math.max(5, radius * 0.1);
+    const outerRadius = radius + toothDepth;
+    const step = TWO_PI / teeth;
+
+    const profilePoints = [];
+    for (let i = 0; i < teeth; i += 1) {
+      const a0 = i * step;
+      const angles = [a0, a0 + step * 0.22, a0 + step * 0.32, a0 + step * 0.68, a0 + step * 0.78];
+      const radii = [radius, radius, outerRadius, outerRadius, radius];
+      for (let j = 0; j < angles.length; j += 1) {
+        profilePoints.push([Math.cos(angles[j]) * radii[j], Math.sin(angles[j]) * radii[j]]);
+      }
+    }
+
+    const spokeLines = [];
+    for (let s = 0; s < spokes; s += 1) {
+      const spokeAngle = (s * TWO_PI) / spokes;
+      const cos = Math.cos(spokeAngle);
+      const sin = Math.sin(spokeAngle);
+      spokeLines.push([cos * hubRim, sin * hubRim, cos * innerRim, sin * innerRim]);
+    }
+
+    return {
+      ...gear,
+      innerRim,
+      hubRim,
+      profilePoints,
+      spokeLines
+    };
   }
 
   /**
    * Renders the full background environment in logical 1280x720 space.
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} [timeSec=0]
+   * @param {number} [levelNumber=0]
    */
-  render(ctx, timeSec = 0) {
+  render(ctx, timeSec = 0, levelNumber = 0) {
     if (!ctx) {
       return;
     }
 
     ctx.save();
     this._renderStaticBackdrop(ctx);
+    this._renderLevelAtmosphere(ctx, timeSec, levelNumber);
     this._renderStars(ctx, timeSec);
-    this._renderAstrolabeRings(ctx, timeSec);
-    this._renderDecorativeGears(ctx, timeSec);
-    this._renderFrameFiligree(ctx);
+    this._renderAstrolabeRings(ctx, timeSec, levelNumber);
+    this._renderDecorativeGears(ctx, timeSec, levelNumber);
     ctx.restore();
   }
 
@@ -202,6 +239,82 @@ export class BackgroundRenderer {
     ctx.lineTo(0, 360);
     ctx.stroke();
     ctx.restore();
+
+    // Static corner brass filigree baked into cached layer
+    this._renderFrameFiligree(ctx);
+  }
+
+  _renderLevelAtmosphere(ctx, timeSec, levelNumber) {
+    if (!levelNumber) {
+      return;
+    }
+
+    ctx.save();
+    ctx.translate(this.centerX, this.centerY);
+
+    if (levelNumber === 1) {
+      const pulse = 0.08 + 0.03 * Math.sin(timeSec * 1.4);
+      ctx.strokeStyle = `rgba(66, 212, 244, ${pulse.toFixed(3)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 225, 0, TWO_PI);
+      ctx.stroke();
+    } else if (levelNumber === 2) {
+      ctx.rotate(timeSec * 0.14);
+      ctx.strokeStyle = 'rgba(66, 212, 244, 0.12)';
+      ctx.lineWidth = 1.6;
+      for (const offset of [0, Math.PI]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 238, offset - 0.55, offset + 0.55);
+        ctx.stroke();
+      }
+    } else if (levelNumber === 3) {
+      // Rotating triad harmonic triangle aura
+      ctx.rotate(timeSec * 0.11);
+      ctx.strokeStyle = 'rgba(92, 224, 160, 0.13)';
+      ctx.lineWidth = 1.4;
+      const r = 246;
+      ctx.beginPath();
+      for (let i = 0; i < 3; i += 1) {
+        const a = (i * TWO_PI) / 3 - Math.PI * 0.5;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    } else if (levelNumber === 4) {
+      // Tempest alternating retrograde arcs
+      const surge = 0.11 + 0.06 * Math.sin(timeSec * 3.1);
+      ctx.strokeStyle = `rgba(140, 111, 247, ${surge.toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.save();
+      ctx.rotate(-timeSec * 0.24);
+      ctx.setLineDash([14, 18]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 250, 0, TWO_PI);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    } else if (levelNumber >= 5) {
+      // Grand Quadrant Convergence compass rays and golden ring
+      const shimmer = 0.12 + 0.05 * Math.sin(timeSec * 2.4);
+      ctx.strokeStyle = `rgba(230, 194, 105, ${shimmer.toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      ctx.save();
+      ctx.rotate(timeSec * 0.09);
+      for (let i = 0; i < 4; i += 1) {
+        const a = (i * TWO_PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 145, Math.sin(a) * 145);
+        ctx.lineTo(Math.cos(a) * 282, Math.sin(a) * 282);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
   }
 
   _renderStars(ctx, timeSec) {
@@ -216,14 +329,15 @@ export class BackgroundRenderer {
     ctx.globalAlpha = 1;
   }
 
-  _renderAstrolabeRings(ctx, timeSec) {
+  _renderAstrolabeRings(ctx, timeSec, levelNumber = 0) {
+    const speedScale = levelNumber >= 4 ? 1.35 : levelNumber === 3 ? 1.15 : 1;
     ctx.save();
     ctx.translate(this.centerX, this.centerY);
 
     for (const ring of this.astrolabeRings) {
       ctx.save();
-      ctx.rotate(timeSec * ring.speed);
-      ctx.strokeStyle = this.palette.BRASS_GOLD;
+      ctx.rotate(timeSec * ring.speed * speedScale);
+      ctx.strokeStyle = levelNumber === 4 ? this.palette.CRYSTAL_ACCENT : this.palette.BRASS_GOLD;
       ctx.globalAlpha = ring.alpha;
       ctx.lineWidth = ring.lineWidth;
       ctx.setLineDash(ring.dash);
@@ -236,18 +350,15 @@ export class BackgroundRenderer {
     ctx.restore();
   }
 
-  _renderDecorativeGears(ctx, timeSec) {
+  _renderDecorativeGears(ctx, timeSec, levelNumber = 0) {
+    const direction = levelNumber === 4 && Math.sin(timeSec * 0.65) < 0 ? -1.15 : 1;
     for (const gear of this.gears) {
-      this._drawGear(ctx, gear, timeSec * gear.speed);
+      this._drawGear(ctx, gear, timeSec * gear.speed * direction);
     }
   }
 
   _drawGear(ctx, gear, angle) {
-    const { x, y, radius, teeth, spokes, alpha } = gear;
-    const innerRim = radius * 0.78;
-    const toothDepth = Math.max(5, radius * 0.1);
-    const outerRadius = radius + toothDepth;
-    const step = TWO_PI / teeth;
+    const { x, y, innerRim, hubRim, profilePoints, spokeLines, alpha } = gear;
 
     ctx.save();
     ctx.translate(x, y);
@@ -257,24 +368,15 @@ export class BackgroundRenderer {
     ctx.fillStyle = 'rgba(92, 65, 22, 0.35)';
     ctx.lineWidth = 1.5;
 
-    // Gear outer profile with trapezoidal teeth
+    // Precomputed gear outer tooth profile (avoids per-frame trig)
     ctx.beginPath();
-    for (let i = 0; i < teeth; i += 1) {
-      const a0 = i * step;
-      const a1 = a0 + step * 0.22;
-      const a2 = a0 + step * 0.32;
-      const a3 = a0 + step * 0.68;
-      const a4 = a0 + step * 0.78;
-
+    for (let i = 0; i < profilePoints.length; i += 1) {
+      const pt = profilePoints[i];
       if (i === 0) {
-        ctx.moveTo(Math.cos(a0) * radius, Math.sin(a0) * radius);
+        ctx.moveTo(pt[0], pt[1]);
       } else {
-        ctx.lineTo(Math.cos(a0) * radius, Math.sin(a0) * radius);
+        ctx.lineTo(pt[0], pt[1]);
       }
-      ctx.lineTo(Math.cos(a1) * radius, Math.sin(a1) * radius);
-      ctx.lineTo(Math.cos(a2) * outerRadius, Math.sin(a2) * outerRadius);
-      ctx.lineTo(Math.cos(a3) * outerRadius, Math.sin(a3) * outerRadius);
-      ctx.lineTo(Math.cos(a4) * radius, Math.sin(a4) * radius);
     }
     ctx.closePath();
     ctx.fill();
@@ -286,16 +388,15 @@ export class BackgroundRenderer {
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.22, 0, TWO_PI);
+    ctx.arc(0, 0, hubRim, 0, TWO_PI);
     ctx.stroke();
 
-    for (let s = 0; s < spokes; s += 1) {
-      const spokeAngle = (s * TWO_PI) / spokes;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(spokeAngle) * (radius * 0.22), Math.sin(spokeAngle) * (radius * 0.22));
-      ctx.lineTo(Math.cos(spokeAngle) * innerRim, Math.sin(spokeAngle) * innerRim);
-      ctx.stroke();
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of spokeLines) {
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
     }
+    ctx.stroke();
 
     ctx.restore();
   }

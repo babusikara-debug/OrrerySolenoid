@@ -8,6 +8,9 @@ import { CONFIG } from '../config.js';
 
 const TWO_PI = Math.PI * 2;
 const MAX_PARTICLES = 180;
+const MAX_RINGS = 48;
+const MAX_ARCS = 24;
+const MAX_CALLOUTS = 16;
 
 export class AudioVfxSystem {
   /**
@@ -26,6 +29,8 @@ export class AudioVfxSystem {
     this.particles = [];
     this.rings = [];
     this.arcs = [];
+    this.callouts = [];
+    this.levelBanner = null;
     this.shakeIntensity = 0;
     this.shakeOffset = { x: 0, y: 0 };
     this._phase = 0;
@@ -80,19 +85,21 @@ export class AudioVfxSystem {
   }
 
   /**
-   * Clears active particles, rings, arcs, and camera shake.
+   * Clears active particles, rings, arcs, callouts, banners, and camera shake.
    */
   clearEffects() {
     this.particles.length = 0;
     this.rings.length = 0;
     this.arcs.length = 0;
+    this.callouts.length = 0;
+    this.levelBanner = null;
     this.shakeIntensity = 0;
     this.shakeOffset.x = 0;
     this.shakeOffset.y = 0;
   }
 
   /**
-   * Advances particles, pulse rings, arcs, and camera shake decay.
+   * Advances particles, pulse rings, arcs, callouts, banners, and camera shake decay.
    * @param {number} dt
    */
   update(dt) {
@@ -131,6 +138,23 @@ export class AudioVfxSystem {
       }
     }
 
+    for (let i = this.callouts.length - 1; i >= 0; i -= 1) {
+      const c = this.callouts[i];
+      c.lifeSec += dt;
+      if (c.lifeSec >= c.maxLifeSec) {
+        this.callouts.splice(i, 1);
+        continue;
+      }
+      c.y += c.vy * dt;
+    }
+
+    if (this.levelBanner) {
+      this.levelBanner.lifeSec += dt;
+      if (this.levelBanner.lifeSec >= this.levelBanner.maxLifeSec) {
+        this.levelBanner = null;
+      }
+    }
+
     if (this.shakeIntensity > 0.05) {
       this.shakeOffset.x = Math.sin(this._phase * 67) * this.shakeIntensity;
       this.shakeOffset.y = Math.cos(this._phase * 53) * this.shakeIntensity;
@@ -150,7 +174,7 @@ export class AudioVfxSystem {
   }
 
   /**
-   * Renders active arcs, pulse rings, and particles in logical 1280x720 coordinates.
+   * Renders active arcs, pulse rings, particles, callouts, and transition banner in logical 1280x720 coordinates.
    * @param {CanvasRenderingContext2D} ctx
    */
   render(ctx) {
@@ -196,8 +220,73 @@ export class AudioVfxSystem {
       ctx.fill();
     }
 
+    // Floating world-space gameplay feedback callouts
+    if (this.callouts.length > 0) {
+      ctx.font = '700 13px Cinzel, Palatino, Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const c of this.callouts) {
+        const progress = c.lifeSec / c.maxLifeSec;
+        ctx.globalAlpha = Math.max(0, 1 - progress * progress);
+        ctx.fillStyle = c.color;
+        ctx.fillText(c.text, c.x, c.y);
+      }
+    }
+
+    // Trial start transition banner
+    if (this.levelBanner) {
+      const b = this.levelBanner;
+      const p = b.lifeSec / b.maxLifeSec;
+      const fadeIn = Math.min(1, p * 4);
+      const fadeOut = Math.min(1, (1 - p) * 3.2);
+      ctx.globalAlpha = Math.max(0, Math.min(fadeIn, fadeOut) * 0.92);
+      ctx.fillStyle = this.palette.BRASS_GOLD;
+      ctx.font = '700 12px Cinzel, Palatino, Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.kicker, 640, 178);
+      ctx.fillStyle = this.palette.TEXT_PRIMARY;
+      ctx.font = '700 20px Cinzel, Palatino, Georgia, serif';
+      ctx.fillText(b.title, 640, 202);
+    }
+
     ctx.globalAlpha = 1;
     ctx.restore();
+  }
+
+  /**
+   * Emits a mechanical brass click cue for UI navigation interactions.
+   */
+  onUiClick() {
+    this._playTone({
+      type: 'triangle',
+      freqStart: 540,
+      freqEnd: 720,
+      durationSec: 0.045,
+      gain: 0.07
+    });
+  }
+
+  /**
+   * Emits trial entry fanfare rings and canvas transition banner.
+   * @param {object} level
+   */
+  onLevelStart(level) {
+    if (!level) {
+      return;
+    }
+    const hubX = level.arms?.[0]?.hubX ?? 640;
+    const hubY = level.arms?.[0]?.hubY ?? 265;
+    this._spawnRing(hubX, hubY, 24, 210, this.palette.BRASS_GOLD, 0.72, 2.2);
+    this._spawnRing(hubX, hubY, 12, 130, this.palette.CRYSTAL_GLOW, 0.55, 1.6);
+    this.levelBanner = {
+      kicker: `TRIAL ${String(level.number).padStart(2, '0')} · ${String(level.difficulty || 'INITIATE').toUpperCase()}`,
+      title: String(level.name || '').toUpperCase(),
+      lifeSec: 0,
+      maxLifeSec: 1.35
+    };
+    this._playTone({ type: 'sine', freqStart: 392, freqEnd: 523.25, durationSec: 0.14, gain: 0.1, delaySec: 0 });
+    this._playTone({ type: 'sine', freqStart: 587.33, freqEnd: 783.99, durationSec: 0.2, gain: 0.11, delaySec: 0.08 });
   }
 
   /**
@@ -240,14 +329,17 @@ export class AudioVfxSystem {
   }
 
   /**
-   * Spawns pin-lock harmonization arc, sparkles, and crystalline chime.
+   * Spawns pin-lock harmonization arc, sparkles, floating callout, and streak-scaled chime.
    * @param {object} info
    */
-  onLockActivated({ fromX, fromY, toX, toY, grade }) {
+  onLockActivated({ fromX, fromY, toX, toY, grade, streak = 0 }) {
     const isPerfect = grade === 'PERFECT';
     const color = isPerfect ? this.palette.SUCCESS : this.palette.CRYSTAL_GLOW;
 
     if (Number.isFinite(fromX) && Number.isFinite(toX)) {
+      if (this.arcs.length >= MAX_ARCS) {
+        this.arcs.shift();
+      }
       this.arcs.push({
         x1: fromX,
         y1: fromY,
@@ -262,24 +354,32 @@ export class AudioVfxSystem {
     this._spawnRing(toX, toY, 12, 48, color, 0.45, 2.5);
     this._spawnBurst(toX, toY, isPerfect ? 18 : 12, color, 145, 0.55);
 
+    const calloutText = isPerfect
+      ? (streak > 1 ? `PERFECT x${streak}` : 'PERFECT!')
+      : 'GOOD';
+    this._spawnCallout(toX, toY - 22, calloutText, color, 0.85);
+
+    const streakBoost = 1 + Math.min(8, Math.max(0, streak - 1)) * 0.04;
     this._playTone({
       type: 'sine',
-      freqStart: isPerfect ? 784 : 659,
-      freqEnd: isPerfect ? 1175 : 880,
+      freqStart: (isPerfect ? 784 : 659) * streakBoost,
+      freqEnd: (isPerfect ? 1175 : 880) * streakBoost,
       durationSec: 0.22,
       gain: 0.18
     });
   }
 
   /**
-   * Spawns misfire sparks, camera shake, and metallic clank.
+   * Spawns misfire sparks, camera shake, floating warning, and metallic clank.
    * @param {number} x
    * @param {number} y
+   * @param {string} [label='MISFIRE']
    */
-  onMisfire(x, y) {
+  onMisfire(x, y, label = 'MISFIRE') {
     this.shakeIntensity = Math.min(10, this.shakeIntensity + 4.5);
     this._spawnRing(x, y, 14, 44, this.palette.DANGER, 0.28, 2);
     this._spawnBurst(x, y, 12, this.palette.DANGER, 130, 0.45);
+    this._spawnCallout(x, y - 24, label, this.palette.DANGER, 0.8);
     this._playTone({
       type: 'sawtooth',
       freqStart: 155,
@@ -290,7 +390,7 @@ export class AudioVfxSystem {
   }
 
   /**
-   * Spawns celestial retrograde warning/shift ring and sweep cue.
+   * Spawns celestial retrograde warning/shift ring, callout, and sweep cue.
    * @param {boolean} enteringRetrograde
    * @param {number} [hubX=640]
    * @param {number} [hubY=265]
@@ -299,6 +399,13 @@ export class AudioVfxSystem {
     const color = enteringRetrograde ? this.palette.CRYSTAL_ACCENT : this.palette.BRASS_GOLD;
     this.shakeIntensity = Math.min(8, this.shakeIntensity + 2.5);
     this._spawnRing(hubX, hubY, 32, 165, color, 0.65, 2.5);
+    this._spawnCallout(
+      hubX,
+      hubY - 46,
+      enteringRetrograde ? 'RETROGRADE SHIFT' : 'PROGRADE RESTORED',
+      color,
+      0.9
+    );
     this._playTone({
       type: 'sine',
       freqStart: enteringRetrograde ? 520 : 280,
@@ -338,6 +445,9 @@ export class AudioVfxSystem {
   }
 
   _spawnRing(x, y, startRadius, endRadius, color, maxLifeSec, lineWidth = 2) {
+    if (this.rings.length >= MAX_RINGS) {
+      this.rings.shift();
+    }
     this.rings.push({
       x,
       y,
@@ -345,6 +455,24 @@ export class AudioVfxSystem {
       endRadius,
       color,
       lineWidth,
+      lifeSec: 0,
+      maxLifeSec
+    });
+  }
+
+  _spawnCallout(x, y, text, color, maxLifeSec = 0.85) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !text) {
+      return;
+    }
+    if (this.callouts.length >= MAX_CALLOUTS) {
+      this.callouts.shift();
+    }
+    this.callouts.push({
+      x,
+      y,
+      vy: -28,
+      text,
+      color,
       lifeSec: 0,
       maxLifeSec
     });

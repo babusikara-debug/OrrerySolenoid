@@ -241,13 +241,22 @@ export class HudRenderer {
     ctx.lineTo(centerX + halfWidth, barY);
     ctx.stroke();
 
-    // Center beat target diamond
+    // Center beat target diamond with harmonic aura on streaks
     const targetGlow = rhythm.inPerfectWindow
       ? this.palette.SUCCESS
       : rhythm.inGoodWindow
         ? this.palette.CRYSTAL_GLOW
         : this.palette.BRASS_GOLD;
     const targetSize = rhythm.inPerfectWindow ? 12 : 9.5;
+
+    if ((rhythm.streak || 0) >= 3 || rhythm.inGoodWindow) {
+      const auraPulse = 14 + 3 * Math.sin(timeSec * 8);
+      ctx.strokeStyle = rhythm.streak >= 3 ? 'rgba(230, 194, 105, 0.42)' : 'rgba(66, 212, 244, 0.35)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(centerX, barY, auraPulse, 0, TWO_PI);
+      ctx.stroke();
+    }
 
     ctx.fillStyle = rhythm.inGoodWindow ? targetGlow : 'rgba(12, 20, 40, 0.95)';
     ctx.strokeStyle = targetGlow;
