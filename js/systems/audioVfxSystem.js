@@ -370,6 +370,16 @@ export class AudioVfxSystem {
   }
 
   /**
+   * Emits a non-damaging informational callout (e.g. awaiting tiered lane sync).
+   * @param {number} x
+   * @param {number} y
+   * @param {string} label
+   */
+  onNotice(x, y, label) {
+    this._spawnCallout(x, y - 24, label, this.palette.WARNING, 0.8);
+  }
+
+  /**
    * Spawns misfire sparks, camera shake, floating warning, and metallic clank.
    * @param {number} x
    * @param {number} y

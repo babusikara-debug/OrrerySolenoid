@@ -15,7 +15,10 @@ import { InputHandler } from '../js/core/inputHandler.js';
 import { StateManager } from '../js/core/stateManager.js';
 import { LEVEL_1 } from '../js/levels/level1.js';
 import { LEVEL_2 } from '../js/levels/level2.js';
-import { assertValidLevel, validateLevelConfig } from '../js/levels/levelSchema.js';
+import { LEVEL_3 } from '../js/levels/level3.js';
+import { LEVEL_4 } from '../js/levels/level4.js';
+import { LEVEL_5 } from '../js/levels/level5.js';
+import { assertValidLevel, validateLevelConfig, verifyProgressionCurve } from '../js/levels/levelSchema.js';
 import { BackgroundRenderer } from '../js/rendering/backgroundRenderer.js';
 import { addRoundedRectPath } from '../js/rendering/canvasUtils.js';
 import { EntityRenderer } from '../js/rendering/entityRenderer.js';
@@ -107,6 +110,12 @@ function createDomHarness() {
   };
 
   let activeBlurCalled = 0;
+  const storageMap = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+    setItem: (k, v) => storageMap.set(k, String(v)),
+    removeItem: (k) => storageMap.delete(k)
+  };
 
   globalThis.requestAnimationFrame = (cb) => {
     const id = nextRafId++;
@@ -155,8 +164,38 @@ function createDomHarness() {
     mockOverlay,
     ctxCounts,
     createCtx,
+    storageMap,
     getBlurCalls: () => activeBlurCalled
   };
+}
+
+function playActiveLevelToWin(app, dom, startTimeMs, maxSteps = 5000) {
+  let t = startTimeMs;
+  const triggerCodes = ['KeyJ', 'KeyK', 'KeyL', 'KeyU'];
+  app.gameLoop.step(t);
+
+  for (let i = 0; i < maxSteps && app.stateManager.isPlaying(); i += 1) {
+    const offset = app.balanceSystem.crystal.offset;
+    const angle = app.balanceSystem.beam.angle;
+    const desired = offset > 3 || angle > 0.025 ? -1 : (offset < -3 || angle < -0.025 ? 1 : 0);
+    app.inputHandler.pressedKeys.clear();
+    if (desired === -1) app.inputHandler.pressedKeys.add('KeyA');
+    if (desired === 1) app.inputHandler.pressedKeys.add('KeyD');
+
+    t += 20;
+    app.gameLoop.step(t);
+
+    if (app.rhythmSystem.getHudState().inGoodWindow) {
+      for (const sol of app.solenoidSystem.solenoids) {
+        if (sol.aligned && sol.cooldownTimerSec === 0 && app.pinLockSystem.getActiveLock(sol.lane)) {
+          const code = triggerCodes[sol.lane] || 'Space';
+          dom.emitWin('keydown', { code, repeat: false, preventDefault() {} });
+          break;
+        }
+      }
+    }
+  }
+  return t;
 }
 
 async function runSuite() {
@@ -178,12 +217,21 @@ async function runSuite() {
     assert.equal(Object.isFrozen(GAME_STATES), true);
   });
 
-  // 2. Level schema & level configs
-  await test('Level 1 & Level 2 structural validation', () => {
-    assert.equal(validateLevelConfig(LEVEL_1), true);
-    assert.equal(validateLevelConfig(LEVEL_2), true);
-    assert.equal(assertValidLevel(LEVEL_1).pinLocks.length, 3);
-    assert.equal(assertValidLevel(LEVEL_2).pinLocks.length, 6);
+  // 2. Level schema & all five level configs + progression curve
+  await test('All five level configs structural & progression validation', () => {
+    const allLevels = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5];
+    allLevels.forEach((lvl, idx) => {
+      assert.equal(validateLevelConfig(lvl), true, `Level ${idx + 1} must be valid`);
+      assertValidLevel(lvl);
+      assert.equal(lvl.number, idx + 1);
+    });
+    assert.equal(LEVEL_1.pinLocks.length, 3);
+    assert.equal(LEVEL_2.pinLocks.length, 6);
+    assert.equal(LEVEL_3.pinLocks.length, 9);
+    assert.equal(LEVEL_4.pinLocks.length, 9);
+    assert.equal(LEVEL_5.pinLocks.length, 12);
+    const curve = verifyProgressionCurve(allLevels);
+    assert.equal(curve.valid, true, curve.issues.join('; '));
     assert.equal(validateLevelConfig({ id: 'bad' }), false);
   });
 
@@ -234,12 +282,19 @@ async function runSuite() {
     assert.equal(rs.evaluateHit(1).grade, RHYTHM_GRADES.PERFECT, 'Different lane on same beat allowed');
   });
 
-  // 5. Full end-to-end app integration: resize, Menu, Level 1 Win, Level 2 Smart Space + Win, Lose, Restart, Teardown
+  // 5. Full end-to-end app integration across all 5 levels
+  const consoleErrors = [];
+  const origConsoleError = console.error;
+  console.error = (...args) => {
+    consoleErrors.push(args.map(String).join(' '));
+    origConsoleError(...args);
+  };
+
   const dom = createDomHarness();
   const { initApp, destroyApp } = await import('../js/main.js');
   const app = initApp();
 
-  await test('CanvasManager responsive resize and pointer mapping', () => {
+  await test('CanvasManager responsive resize across desktop/tablet/mobile & pointer mapping', () => {
     dom.mockCanvas.clientWidth = 640;
     dom.mockCanvas.clientHeight = 360;
     dom.emitWin('resize', {});
@@ -248,6 +303,32 @@ async function runSuite() {
     assert.equal(pt.x, 640);
     assert.equal(pt.y, 360);
     assert.equal(pt.inside, true);
+
+    dom.mockCanvas.clientWidth = 1920;
+    dom.mockCanvas.clientHeight = 1080;
+    dom.emitWin('resize', {});
+    assert.ok(app.canvasManager.scale > 1);
+    const hdCenter = app.canvasManager.clientToLogical(960, 540);
+    assert.ok(Math.abs(hdCenter.x - 640) < 0.5 && Math.abs(hdCenter.y - 360) < 0.5);
+
+    dom.mockCanvas.clientWidth = 390;
+    dom.mockCanvas.clientHeight = 844;
+    dom.emitWin('resize', {});
+    assert.ok(app.canvasManager.offsetY > 0, 'Tall mobile viewport should letterbox vertically');
+
+    dom.mockCanvas.clientWidth = 1280;
+    dom.mockCanvas.clientHeight = 720;
+    dom.emitWin('resize', {});
+  });
+
+  await test('Level unlocking guard & five-level menu metadata before completion', () => {
+    assert.equal(app.stateManager.currentState, GAME_STATES.MENU);
+    for (const locked of [2, 3, 4, 5]) {
+      assert.equal(app.stateManager.isLevelUnlocked(locked), false);
+      dom.emitOverlayClick('start-level', { level: String(locked) });
+      assert.equal(app.stateManager.currentState, GAME_STATES.MENU, `Locked Level ${locked} must not start`);
+    }
+    assert.ok(dom.mockOverlay.innerHTML.includes('0 / 5 Harmonized'));
   });
 
   await test('End-to-end Level 1 playthrough via UI click -> WIN -> Level 2 progression', () => {
@@ -319,15 +400,87 @@ async function runSuite() {
     dom.emitWin('keydown', { code: 'KeyR', repeat: false });
     assert.equal(app.stateManager.currentState, GAME_STATES.PLAYING);
     assert.equal(app.balanceSystem.crystal.integrity, 100);
+    assert.equal(app.stateManager.isLevelUnlocked(3), true);
   });
 
-  await test('Pause freeze, mute toggle, and leak-free destroyApp teardown', () => {
+  await test('End-to-end Level 3 (Triple Synchronization) playthrough, tiered sync, and menu navigation', () => {
+    // Navigate directly from PLAYING -> MENU via quick bar Levels button, then launch Trial 3
+    dom.emitOverlayClick('menu');
+    assert.equal(app.stateManager.currentState, GAME_STATES.MENU);
+    assert.ok(dom.mockOverlay.innerHTML.includes('2 / 5 Harmonized'));
+
+    dom.emitOverlayClick('start-level', { level: '3' });
+    assert.equal(app.stateManager.currentState, GAME_STATES.PLAYING);
+    assert.equal(app.runtime.currentLevel.number, 3);
+    assert.equal(app.pinLockSystem.syncMode, 'tiered');
+
+    // Verify awaiting_sync non-damaging notice if Tier 1 lane 0 is fired twice before lanes 1 & 2 catch up
+    app.pinLockSystem.attemptActivate({ lane: 0, aligned: true, rhythmGrade: RHYTHM_GRADES.PERFECT });
+    const dupCheck = app.pinLockSystem.attemptActivate({ lane: 0, aligned: true, rhythmGrade: RHYTHM_GRADES.PERFECT });
+    assert.equal(dupCheck.activated, false);
+    assert.equal(dupCheck.reason, 'awaiting_sync');
+    assert.equal(dupCheck.shockDamage, 0);
+
+    // Reset via KeyR and beat Level 3 cleanly from scratch
+    dom.emitWin('keydown', { code: 'KeyR', repeat: false });
+    assert.equal(app.pinLockSystem.getProgress().unlockedCount, 0);
+
+    playActiveLevelToWin(app, dom, 100000, 6000);
+    assert.equal(app.stateManager.currentState, GAME_STATES.WIN, 'Level 3 should reach WIN');
+    assert.equal(app.stateManager.isLevelUnlocked(4), true);
+    assert.ok(dom.mockOverlay.innerHTML.includes('Unlocked: Trial 4'));
+  });
+
+  await test('End-to-end Level 4 (Retrograde Chaos) playthrough with tri-arm reversals & pointer controls', () => {
+    dom.emitOverlayClick('next-level');
+    assert.equal(app.stateManager.currentState, GAME_STATES.PLAYING);
+    assert.equal(app.runtime.currentLevel.number, 4);
+    assert.equal(app.epicycleSystem.arms.length, 3);
+
+    // Test pointer beam tilt + Escape pause + resume
+    dom.emitCanvas('pointerdown', { clientX: 200, clientY: 560, button: 0 });
+    assert.equal(app.runtime.pointerTiltInput, -1);
+    dom.emitWin('pointerup', {});
+    assert.equal(app.runtime.pointerTiltInput, 0);
+
+    playActiveLevelToWin(app, dom, 250000, 7000);
+    assert.equal(app.stateManager.currentState, GAME_STATES.WIN, 'Level 4 should reach WIN');
+    assert.equal(app.stateManager.isLevelUnlocked(5), true);
+    assert.ok(dom.mockOverlay.innerHTML.includes('Unlocked: Trial 5'));
+  });
+
+  await test('End-to-end Level 5 (Celestial Master Challenge) 4-lane playthrough & frame performance', () => {
+    dom.emitOverlayClick('next-level');
+    assert.equal(app.stateManager.currentState, GAME_STATES.PLAYING);
+    assert.equal(app.runtime.currentLevel.number, 5);
+    assert.equal(app.solenoidSystem.solenoids.length, 4);
+    assert.equal(app.pinLockSystem.locks.length, 12);
+
+    const startPerf = performance.now();
+    playActiveLevelToWin(app, dom, 450000, 9000);
+    const elapsedMs = performance.now() - startPerf;
+
+    assert.equal(app.stateManager.currentState, GAME_STATES.WIN, 'Level 5 should reach WIN');
+    assert.deepEqual(app.stateManager.getSnapshot().completedLevels.sort((a, b) => a - b), [1, 2, 3, 4, 5]);
+    assert.ok(dom.mockOverlay.innerHTML.includes('All 5 Celestial Trials Harmonized'));
+    assert.ok(elapsedMs < 3000, `Level 5 simulation took unexpectedly long: ${elapsedMs.toFixed(1)}ms`);
+
+    dom.emitOverlayClick('menu');
+    assert.equal(app.stateManager.currentState, GAME_STATES.MENU);
+    assert.ok(dom.mockOverlay.innerHTML.includes('5 / 5 Harmonized'));
+  });
+
+  await test('Pause freeze, mute toggle, zero console errors, balanced ctx save/restore, and leak-free teardown', () => {
+    dom.emitOverlayClick('start-level', { level: '5' });
+    assert.equal(app.stateManager.currentState, GAME_STATES.PLAYING);
+    app.gameLoop.step(700000);
+    app.gameLoop.step(700020);
     const simBeforePause = app.runtime.simulationTimeSec;
     dom.emitWin('keydown', { code: 'KeyP', repeat: false });
     assert.equal(app.stateManager.currentState, GAME_STATES.PAUSED);
 
-    app.gameLoop.step(90000);
-    app.gameLoop.step(90050);
+    app.gameLoop.step(700080);
+    app.gameLoop.step(700130);
     assert.equal(app.runtime.simulationTimeSec, simBeforePause);
 
     dom.emitOverlayClick('resume');
@@ -337,6 +490,10 @@ async function runSuite() {
     assert.equal(app.runtime.muted, true);
     assert.equal(app.audioVfxSystem.muted, true);
 
+    assert.equal(dom.ctxCounts.save, dom.ctxCounts.restore, 'All renderers must balance save/restore');
+    assert.equal(consoleErrors.length, 0, `Unexpected console errors: ${consoleErrors.join(' | ')}`);
+    console.error = origConsoleError;
+
     destroyApp();
     assert.equal(dom.winListeners.get('keydown').size, 0);
     assert.equal(dom.winListeners.get('resize').size, 0);
@@ -345,7 +502,7 @@ async function runSuite() {
     assert.equal(dom.overlayListeners.get('click').size, 0);
   });
 
-  console.log(`\nALL ${passed} PHASE 19 TEST SUITES PASSED`);
+  console.log(`\nALL ${passed} PHASE 29 FIVE-LEVEL TEST SUITES PASSED`);
 }
 
 runSuite().catch((err) => {

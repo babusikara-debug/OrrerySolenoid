@@ -177,8 +177,8 @@ export function initApp() {
     uiOverlay.render({
       state: stateManager.currentState,
       levels: Array.from(levels.values()),
-      unlockedLevels: Array.from(stateManager.unlockedLevels),
-      completedLevels: Array.from(stateManager.completedLevels),
+      unlockedLevels: Array.from(stateManager.unlockedLevels).sort((a, b) => a - b),
+      completedLevels: Array.from(stateManager.completedLevels).sort((a, b) => a - b),
       outcome: stateManager.outcome,
       currentLevel: runtime.currentLevel,
       attemptCount: stateManager.attemptCount,
@@ -269,6 +269,8 @@ export function initApp() {
     } else if (lockResult.shockDamage > 0) {
       const misfireLabel = lockResult.reason === 'off_beat' ? 'OFF BEAT' : 'MISFIRE';
       audioVfxSystem.onMisfire(result.x, result.y, misfireLabel);
+    } else if (lockResult.reason === 'awaiting_sync') {
+      audioVfxSystem.onNotice(result.x, result.y, 'SYNC OTHER LANES');
     }
 
     if (lockResult.recoilImpulse) {

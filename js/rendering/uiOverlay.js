@@ -262,7 +262,7 @@ export class UiOverlay {
 
           <footer class="controls-legend">
             <span><strong>A / D</strong> or <strong>← / →</strong> Balance Beam</span>
-            <span><strong>Space / 1–4 / J / K</strong> or <strong>Click</strong> Pulse Solenoid</span>
+            <span><strong>Space / 1–4 / J K L U</strong> or <strong>Click</strong> Pulse Solenoid</span>
             <span><strong>P / Esc</strong> Pause</span>
             <span><strong>R</strong> Instant Restart</span>
           </footer>
